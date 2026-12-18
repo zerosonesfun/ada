@@ -94,7 +94,6 @@ body {
 	position: sticky;
 	top: 0;
 	z-index: 100;
-	box-shadow: 0 2px 10px var(--ada-retro-shadow);
 	overflow-x: auto;
 	overflow-y: hidden;
 	-webkit-overflow-scrolling: touch;

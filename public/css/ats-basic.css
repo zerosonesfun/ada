@@ -47,7 +47,6 @@
 	position: sticky;
 	top: 0;
 	z-index: 100;
-	box-shadow: 0 2px 10px var(--ada-retro-shadow);
 	overflow-x: auto;
 	overflow-y: hidden;
 	-webkit-overflow-scrolling: touch;
@@ -585,8 +584,6 @@ button.ada-ats-logout {
 /* Quill Editor Styling (Basic tokens only — scoped to Ada containers) */
 .ada-quill-container {
 	margin-bottom: 1rem;
-	border-radius: var(--ada-radius);
-	overflow: hidden;
 }
 
 .ada-quill-container .ql-toolbar.ql-snow,
@@ -631,6 +628,7 @@ button.ada-ats-logout {
 .ada-quill-container .ql-container {
 	background: var(--ada-surface);
 	border: 1px solid var(--ada-border);
+	/* Square top corners so the border meets the toolbar flush */
 	border-radius: 0 0 var(--ada-radius) var(--ada-radius);
 	color: var(--ada-text);
 	font-family: 'Helvetica Neue', Helvetica, 'Nimbus Sans L', sans-serif;
@@ -640,6 +638,7 @@ button.ada-ats-logout {
 	color: var(--ada-text);
 	min-height: 150px;
 	border: 0;
+	border-radius: 0;
 }
 
 .ada-quill-container .ql-editor.ql-blank::before {
