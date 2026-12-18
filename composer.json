@@ -1,0 +1,23 @@
+{
+	"name": "ada-theme/ada",
+	"description": "A gamified ATS WordPress theme with retro gaming aesthetics",
+	"type": "wordpress-theme",
+	"license": "MIT",
+	"authors": [
+		{
+			"name": "Billy Wilcosky",
+			"email": "billy@wilcosky.com",
+			"homepage": "https://wilcosky.com"
+		}
+	],
+	"require": {
+		"php": ">=7.4",
+		"smalot/pdfparser": "^2.7"
+	},
+	"autoload": {
+		"psr-4": {
+			"AdaTheme\\": "app/"
+		}
+	}
+}
+

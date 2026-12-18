@@ -1,0 +1,709 @@
+/**
+ * Ada Theme - Game Mode Styles
+ *
+ * @package AdaTheme
+ * @author Billy Wilcosky
+ * @since 1.0.0
+ */
+
+/* Game Mode Modal - Full Screen */
+.ada-game-mode-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background: #000;
+	z-index: 99999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.ada-game-mode-modal {
+	width: 100%;
+	height: 100%;
+	position: relative;
+	background: #0a0a0a;
+	color: #00ff00;
+	font-family: 'Courier New', monospace;
+	display: flex;
+	flex-direction: column;
+}
+
+.ada-game-mode-modal-header {
+	position: relative;
+	padding: 15px 20px;
+	border-bottom: 2px solid #00ff00;
+	min-height: 60px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	z-index: 100001;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.ada-game-mode-header-left {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	flex-wrap: wrap;
+}
+
+.ada-game-mode-mute-btn {
+	background: transparent;
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	font-size: 12px;
+	padding: 6px 12px;
+	height: 32px;
+	cursor: pointer;
+	font-family: 'Courier New', monospace;
+	transition: all 0.2s;
+	white-space: nowrap;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+}
+
+.ada-game-mode-mute-btn:hover {
+	background: #00ff00;
+	color: #000;
+	box-shadow: 0 0 10px #00ff00;
+}
+
+.ada-game-mode-close {
+	position: relative;
+	background: transparent;
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	font-size: 24px;
+	width: 40px;
+	height: 40px;
+	cursor: pointer;
+	font-family: 'Courier New', monospace;
+	line-height: 1;
+	transition: all 0.2s;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+}
+
+.ada-game-mode-close span {
+	display: block;
+	line-height: 1;
+	margin: 0;
+	padding: 0;
+}
+
+.ada-game-mode-close:hover {
+	background: #00ff00;
+	color: #000;
+	box-shadow: 0 0 10px #00ff00;
+}
+
+/* 50/50 Split Container */
+.ada-game-mode-container {
+	display: flex;
+	width: 100%;
+	height: calc(100% - 60px);
+	flex: 1;
+}
+
+.ada-game-mode-left,
+.ada-game-mode-right {
+	width: 50%;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+
+.ada-game-mode-right {
+	border-left: 2px solid #00ff00;
+}
+
+/* Game UI - Left Side */
+.ada-game-mode-building-container {
+	width: 100%;
+	height: 100%;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	padding: 20px;
+	overflow: hidden;
+}
+
+/* Points Display (in header) */
+.ada-game-mode-points-display {
+	background: rgba(0, 0, 0, 0.8);
+	border: 2px solid #00ff00;
+	padding: 6px 12px;
+	height: 32px;
+	font-family: 'Courier New', monospace;
+	color: #00ff00;
+	box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+	white-space: nowrap;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+}
+
+.ada-game-mode-points-label {
+	font-size: 12px;
+	margin-right: 6px;
+}
+
+.ada-game-mode-points-value {
+	font-size: 16px;
+	font-weight: bold;
+	color: #00ff00;
+}
+
+/* Requisition Filter (in header) */
+.ada-game-mode-requisition-filter {
+	display: flex;
+	align-items: center;
+}
+
+.ada-game-mode-requisition-filter select {
+	background: rgba(0, 0, 0, 0.8);
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	padding: 6px 10px;
+	height: 32px;
+	font-family: 'Courier New', monospace;
+	font-size: 12px;
+	min-width: 180px;
+	max-width: 220px;
+	cursor: pointer;
+	box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+	box-sizing: border-box;
+}
+
+.ada-game-mode-requisition-filter select:hover {
+	background: rgba(0, 255, 0, 0.1);
+}
+
+.ada-game-mode-requisition-filter select:focus {
+	outline: none;
+	box-shadow: 0 0 15px rgba(0, 255, 0, 0.8);
+}
+
+/* Building Area - contains building */
+.ada-game-mode-building-area {
+	position: relative;
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	margin-top: 20px;
+	z-index: 10;
+	min-height: 220px;
+}
+
+/* Office Building - Using building.png */
+.ada-game-mode-building {
+	width: 200px;
+	height: 200px;
+	position: relative;
+	background-image: url('../images/building.png');
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat;
+	image-rendering: pixelated;
+	filter: drop-shadow(0 0 10px #00ff00);
+	z-index: 2;
+}
+
+/* Trees Container */
+.ada-game-mode-trees-left,
+.ada-game-mode-trees-right {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	z-index: 1;
+	pointer-events: none;
+}
+
+.ada-game-mode-trees-left {
+	left: 0;
+}
+
+.ada-game-mode-trees-right {
+	right: 0;
+}
+
+/* Individual Tree - positioned absolutely */
+.ada-game-mode-tree {
+	position: absolute;
+	background-image: url('../images/tree.png');
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat;
+	image-rendering: pixelated;
+	filter: drop-shadow(0 0 5px #00ff00);
+}
+
+/* Stagger trees randomly/staggered horizontally - largest at bottom (near building), smallest at top */
+.ada-game-mode-trees-left .ada-game-mode-tree:nth-child(1),
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(1) {
+	width: 60px;
+	height: 80px;
+	opacity: 0.9;
+	bottom: 150px;
+	left: 5%;
+}
+
+.ada-game-mode-trees-left .ada-game-mode-tree:nth-child(2),
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(2) {
+	width: 48px;
+	height: 64px;
+	opacity: 0.85;
+	bottom: 240px;
+	left: 18%;
+}
+
+.ada-game-mode-trees-left .ada-game-mode-tree:nth-child(3),
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(3) {
+	width: 38px;
+	height: 51px;
+	opacity: 0.75;
+	bottom: 400px;
+	left: 12%;
+}
+
+/* Right side trees - staggered positions */
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(1) {
+	left: auto;
+	right: 6%;
+}
+
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(2) {
+	left: auto;
+	right: 20%;
+}
+
+.ada-game-mode-trees-right .ada-game-mode-tree:nth-child(3) {
+	left: auto;
+	right: 10%;
+}
+
+/* Candidate Line - Horizontal Snaking */
+.ada-game-mode-candidates-line {
+	width: 100%;
+	position: absolute;
+	bottom: 120px;
+	left: 0;
+	height: calc(100% - 200px);
+	overflow: visible;
+	padding: 20px 30px;
+}
+
+/* Candidate Info Display - Top Center */
+.ada-game-mode-candidate-info {
+	position: absolute;
+	top: 20px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: rgba(0, 255, 0, 0.95);
+	color: #000;
+	padding: 12px 20px;
+	border: 2px solid #00ff00;
+	font-size: 13px;
+	font-family: 'Courier New', monospace;
+	text-align: center;
+	min-width: 250px;
+	max-width: 90%;
+	z-index: 100;
+	display: none;
+	box-shadow: 0 0 15px #00ff00;
+	line-height: 1.4;
+}
+
+.ada-game-mode-empty {
+	text-align: center;
+	color: #00ff00;
+	margin-top: 50px;
+}
+
+/* Candidate Sprite */
+.ada-game-mode-candidate {
+	position: absolute;
+	width: 40px;
+	height: 40px;
+	cursor: pointer;
+	transition: transform 0.2s, left 0.8s ease, top 0.8s ease;
+	flex-shrink: 0;
+	transform-origin: center center;
+	z-index: 50; /* Higher z-index so candidates can get close to building */
+}
+
+.ada-game-mode-candidate.selected {
+	animation: candidatePulse 3s ease-in-out infinite;
+}
+
+.ada-game-mode-candidate:hover {
+	transform: scale(1.15);
+	z-index: 200; /* Even higher on hover */
+}
+
+.ada-game-mode-candidate.selected {
+	z-index: 150; /* Higher z-index for selected candidate */
+}
+
+.ada-game-mode-candidate.selected:hover {
+	transform: scale(1.15);
+	z-index: 200; /* Highest on hover for selected */
+	/* Pulse animation continues even on hover */
+}
+
+@keyframes candidatePulse {
+	0%, 100% {
+		opacity: 1;
+		filter: drop-shadow(0 0 8px rgba(0, 255, 0, 0.8));
+	}
+	50% {
+		opacity: 0.88;
+		filter: drop-shadow(0 0 18px rgba(0, 255, 0, 1));
+	}
+}
+
+.ada-game-mode-candidate-sprite {
+	width: 40px;
+	height: 40px;
+	background-image: url('../images/person.png');
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat;
+	position: relative;
+	image-rendering: pixelated;
+	margin: 0 auto;
+	filter: drop-shadow(0 0 5px #00ff00);
+}
+
+/* Load More Button */
+.ada-game-mode-load-more-btn {
+	position: absolute;
+	bottom: 20px;
+	right: 20px;
+	background: rgba(0, 0, 0, 0.8);
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	padding: 10px 20px;
+	cursor: pointer;
+	font-family: 'Courier New', monospace;
+	transition: all 0.2s;
+	z-index: 50;
+}
+
+.ada-game-mode-load-more-btn:hover {
+	background: #00ff00;
+	color: #000;
+	box-shadow: 0 0 10px #00ff00;
+}
+
+/* Chat UI - Right Side */
+.ada-game-mode-chat {
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	background: #0a0a0a;
+}
+
+.ada-game-mode-chat-header {
+	padding: 15px 20px;
+	border-bottom: 2px solid #00ff00;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.ada-game-mode-chat-header h3 {
+	margin: 0;
+	color: #00ff00;
+	font-family: 'Courier New', monospace;
+	font-size: 18px;
+}
+
+.ada-game-mode-candidate-name-link {
+	color: #00ff00;
+	text-decoration: underline;
+	font-family: 'Courier New', monospace;
+	transition: all 0.2s;
+}
+
+.ada-game-mode-candidate-name-link:hover {
+	color: #00cc00;
+	text-shadow: 0 0 5px #00ff00;
+}
+
+.ada-game-mode-chat-messages {
+	flex: 1;
+	overflow-y: auto;
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 15px;
+}
+
+.ada-game-mode-message {
+	padding: 10px 15px;
+	border: 1px solid #00ff00;
+	background: rgba(0, 255, 0, 0.1);
+	max-width: 80%;
+	word-wrap: break-word;
+}
+
+.ada-game-mode-message p {
+	margin: 0;
+	font-family: 'Courier New', monospace;
+	font-size: 14px;
+	color: #00ff00;
+}
+
+.ada-game-mode-message-recruiter {
+	align-self: flex-end;
+	background: rgba(0, 255, 0, 0.2);
+}
+
+.ada-game-mode-message-candidate {
+	align-self: flex-start;
+}
+
+.ada-game-mode-message-system {
+	align-self: center;
+	background: rgba(255, 255, 0, 0.1);
+	border-color: #ffff00;
+	max-width: 90%;
+}
+
+.ada-game-mode-message-system p {
+	color: #ffff00;
+	font-style: italic;
+}
+
+.ada-game-mode-chat-input {
+	padding: 20px;
+	border-top: 2px solid #00ff00;
+	min-height: 100px;
+}
+
+.ada-game-mode-requisition-selector-container {
+	padding: 15px 20px;
+	border-bottom: 2px solid #00ff00;
+	background: rgba(0, 255, 0, 0.05);
+}
+
+.ada-game-mode-requisition-selector {
+	margin: 0;
+}
+
+.ada-game-mode-requisition-selector label {
+	display: block;
+	margin-bottom: 8px;
+	color: #00ff00;
+	font-family: 'Courier New', monospace;
+}
+
+.ada-game-mode-select {
+	width: 100%;
+	background: #000;
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	padding: 10px;
+	font-family: 'Courier New', monospace;
+	font-size: 14px;
+}
+
+.ada-game-mode-conversation-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ada-game-mode-choice {
+	width: 100%;
+	background: transparent;
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	padding: 12px 15px;
+	text-align: left;
+	cursor: pointer;
+	font-family: 'Courier New', monospace;
+	font-size: 13px;
+	transition: all 0.2s;
+}
+
+.ada-game-mode-choice:hover {
+	background: #00ff00;
+	color: #000;
+	box-shadow: 0 0 10px #00ff00;
+}
+
+/* Hire Button */
+.ada-game-mode-hire-btn {
+	background: transparent;
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	padding: 5px 12px;
+	cursor: pointer;
+	font-family: 'Courier New', monospace;
+	font-size: 14px;
+	transition: all 0.2s;
+	white-space: nowrap;
+}
+
+.ada-game-mode-hire-btn:hover {
+	background: #00ff00;
+	color: #000;
+	box-shadow: 0 0 10px #00ff00;
+}
+
+.ada-game-mode-hire-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+/* Animations */
+.ada-game-mode-rejected {
+	animation: walkOffScreen 2s ease-in forwards;
+}
+
+.ada-game-mode-hired {
+	animation: zoomOutAndVanish 2s ease-in-out forwards;
+	z-index: 1000;
+	pointer-events: none;
+}
+
+.ada-game-mode-walking-into-building {
+	animation: walkIntoBuilding 3s ease-in-out forwards;
+	z-index: 1000;
+	pointer-events: none;
+}
+
+@keyframes walkOffScreen {
+	0% {
+		transform: translateX(0);
+		opacity: 1;
+	}
+	100% {
+		transform: translateX(-200px);
+		opacity: 0;
+	}
+}
+
+@keyframes zoomOutAndVanish {
+	0% {
+		transform: scale(1);
+		opacity: 1;
+	}
+	30% {
+		/* Small bounce into building */
+		transform: translateY(-5px) scale(0.9);
+		opacity: 0.9;
+	}
+	60% {
+		/* Zoom out */
+		transform: translateY(-10px) scale(0.5);
+		opacity: 0.6;
+	}
+	90% {
+		/* Continue zooming out */
+		transform: translateY(-15px) scale(0.2);
+		opacity: 0.3;
+	}
+	100% {
+		/* Fully vanish */
+		transform: translateY(-20px) scale(0);
+		opacity: 0;
+	}
+}
+
+@keyframes walkIntoBuilding {
+	0% {
+		transform: translate(0, 0) scale(1);
+		opacity: 1;
+	}
+	50% {
+		/* Walk to building door */
+		transform: translate(var(--target-x, 0), var(--target-y, 0)) scale(0.8);
+		opacity: 1;
+	}
+	75% {
+		/* Enter door */
+		transform: translate(var(--target-x, 0), calc(var(--target-y, 0) - 10px)) scale(0.6);
+		opacity: 0.8;
+	}
+	100% {
+		/* Disappear inside */
+		transform: translate(var(--target-x, 0), calc(var(--target-y, 0) - 20px)) scale(0);
+		opacity: 0;
+	}
+}
+
+/* Conversation Ended Message */
+.ada-game-mode-conversation-ended {
+	padding: 20px;
+	background: rgba(0, 255, 0, 0.1);
+	border: 2px solid #00ff00;
+	color: #00ff00;
+	font-family: 'Courier New', monospace;
+	text-align: center;
+}
+
+.ada-game-mode-conversation-ended p {
+	margin: 10px 0;
+}
+
+.ada-game-mode-conversation-ended p:first-child {
+	font-size: 16px;
+	font-weight: bold;
+}
+
+/* Scrollbar Styling */
+.ada-game-mode-candidates-line::-webkit-scrollbar,
+.ada-game-mode-chat-messages::-webkit-scrollbar {
+	width: 8px;
+}
+
+.ada-game-mode-candidates-line::-webkit-scrollbar-track,
+.ada-game-mode-chat-messages::-webkit-scrollbar-track {
+	background: #000;
+	border: 1px solid #00ff00;
+}
+
+.ada-game-mode-candidates-line::-webkit-scrollbar-thumb,
+.ada-game-mode-chat-messages::-webkit-scrollbar-thumb {
+	background: #00ff00;
+}
+
+.ada-game-mode-candidates-line::-webkit-scrollbar-thumb:hover,
+.ada-game-mode-chat-messages::-webkit-scrollbar-thumb:hover {
+	background: #00ff00;
+	box-shadow: 0 0 5px #00ff00;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+	.ada-game-mode-container {
+		flex-direction: column;
+	}
+
+	.ada-game-mode-left,
+	.ada-game-mode-right {
+		width: 100%;
+		height: 50%;
+	}
+
+	.ada-game-mode-right {
+		border-left: none;
+		border-top: 2px solid #00ff00;
+	}
+}
+

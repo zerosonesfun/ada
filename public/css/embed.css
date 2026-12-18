@@ -1,0 +1,388 @@
+/**
+ * Ada Theme - Embed Styles
+ *
+ * @package AdaTheme
+ * @author Billy Wilcosky
+ * @since 1.0.0
+ */
+
+/* Embed inherits host site styling - minimal overrides only */
+.ada-job-embed {
+	font-family: inherit;
+	font-size: inherit;
+	color: inherit;
+}
+
+.ada-job-embed * {
+	box-sizing: border-box;
+}
+
+.ada-job-card {
+	border: 1px solid currentColor;
+	padding: 1.5rem;
+	margin: 1rem 0;
+	border-radius: 4px;
+}
+
+.ada-job-title {
+	font-size: 1.5rem;
+	font-weight: bold;
+	margin: 0 0 0.5rem 0;
+}
+
+.ada-job-location {
+	opacity: 0.8;
+	margin: 0 0 1rem 0;
+}
+
+.ada-job-description {
+	margin: 0 0 1rem 0;
+	line-height: 1.6;
+}
+
+.ada-job-apply-button {
+	display: inline-block;
+	padding: 0.75rem 1.5rem;
+	background: currentColor;
+	color: inherit;
+	border: 1px solid currentColor;
+	text-decoration: none;
+	cursor: pointer;
+	transition: opacity 0.2s;
+}
+
+.ada-job-apply-button:hover,
+.ada-job-apply-button:focus {
+	opacity: 0.8;
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* Modal */
+.ada-job-modal {
+	display: none;
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background: rgba(0, 0, 0, 0.5);
+	z-index: 10000;
+	overflow-y: auto;
+}
+
+.ada-job-modal.active {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2rem;
+}
+
+.ada-job-modal-content {
+	background: #fff;
+	padding: 2rem;
+	border-radius: 4px;
+	max-width: 600px;
+	width: 100%;
+	max-height: 90vh;
+	overflow-y: auto;
+	position: relative;
+}
+
+.ada-job-modal-close {
+	position: absolute;
+	top: 1rem;
+	right: 1rem;
+	background: transparent;
+	border: none;
+	font-size: 1.5rem;
+	cursor: pointer;
+	padding: 0.5rem;
+	line-height: 1;
+}
+
+.ada-job-form {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.ada-job-form label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.ada-job-form input,
+.ada-job-form textarea,
+.ada-job-form select {
+	padding: 0.75rem;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	font-size: 1rem;
+}
+
+.ada-job-form input:focus,
+.ada-job-form textarea:focus,
+.ada-job-form select:focus {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.ada-job-form-submit {
+	padding: 0.75rem 1.5rem;
+	background: currentColor;
+	color: #fff;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: 1rem;
+}
+
+.ada-job-form-submit:hover,
+.ada-job-form-submit:focus {
+	opacity: 0.9;
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* Job List/Search Mode */
+.ada-job-list-container {
+	width: 100%;
+}
+
+.ada-job-search {
+	display: flex;
+	gap: 0.5rem;
+	margin-bottom: 1rem;
+	flex-wrap: wrap;
+}
+
+.ada-job-filters {
+	display: flex;
+	gap: 1rem;
+	margin-bottom: 2rem;
+	flex-wrap: wrap;
+	padding: 1rem;
+	background: rgba(0, 0, 0, 0.02);
+	border-radius: 4px;
+}
+
+.ada-job-filter-label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	font-size: 0.9rem;
+}
+
+.ada-job-filter-select {
+	padding: 0.5rem;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	font-size: 0.9rem;
+	min-width: 150px;
+}
+
+.ada-job-search-input {
+	flex: 1;
+	min-width: 200px;
+	padding: 0.75rem;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	font-size: 1rem;
+}
+
+.ada-job-search-button,
+.ada-job-clear-search {
+	padding: 0.75rem 1.5rem;
+	background: currentColor;
+	color: #fff;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: 1rem;
+	white-space: nowrap;
+}
+
+.ada-job-search-button:hover,
+.ada-job-clear-search:hover {
+	opacity: 0.9;
+}
+
+.ada-job-list {
+	display: grid;
+	gap: 1.5rem;
+	margin-bottom: 2rem;
+}
+
+.ada-job-list-item {
+	border: 1px solid currentColor;
+	padding: 1.5rem;
+	border-radius: 4px;
+	transition: box-shadow 0.2s;
+}
+
+.ada-job-list-item:hover {
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.ada-job-list-item-content {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.ada-job-list-title {
+	font-size: 1.25rem;
+	font-weight: bold;
+	margin: 0;
+}
+
+.ada-job-list-location {
+	opacity: 0.8;
+	margin: 0;
+	font-size: 0.9rem;
+}
+
+.ada-job-list-description {
+	margin: 0;
+	line-height: 1.6;
+	color: inherit;
+	opacity: 0.9;
+}
+
+.ada-job-list-date {
+	margin: 0;
+	font-size: 0.85rem;
+	opacity: 0.7;
+}
+
+.ada-job-view-button {
+	display: inline-block;
+	padding: 0.75rem 1.5rem;
+	background: currentColor;
+	color: #fff;
+	border: 1px solid currentColor;
+	text-decoration: none;
+	cursor: pointer;
+	transition: opacity 0.2s;
+	align-self: flex-start;
+	margin-top: 0.5rem;
+}
+
+.ada-job-view-button:hover,
+.ada-job-view-button:focus {
+	opacity: 0.8;
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.ada-job-load-more-container {
+	text-align: center;
+	margin: 2rem 0;
+}
+
+.ada-job-load-more {
+	padding: 0.75rem 2rem;
+	background: currentColor;
+	color: #fff;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: 1rem;
+}
+
+.ada-job-load-more:hover {
+	opacity: 0.9;
+}
+
+.ada-job-loading,
+.ada-job-no-results {
+	text-align: center;
+	padding: 2rem;
+	opacity: 0.7;
+}
+
+/* Job Detail View */
+.ada-job-detail {
+	width: 100%;
+}
+
+.ada-job-back-button {
+	padding: 0.5rem 1rem;
+	background: transparent;
+	border: 1px solid currentColor;
+	color: inherit;
+	cursor: pointer;
+	border-radius: 4px;
+	margin-bottom: 1.5rem;
+	font-size: 0.9rem;
+}
+
+.ada-job-back-button:hover {
+	background: currentColor;
+	color: #fff;
+}
+
+.ada-job-detail-content {
+	border: 1px solid currentColor;
+	padding: 2rem;
+	border-radius: 4px;
+}
+
+.ada-job-detail-title {
+	font-size: 2rem;
+	font-weight: bold;
+	margin: 0 0 0.5rem 0;
+}
+
+.ada-job-detail-location {
+	opacity: 0.8;
+	margin: 0 0 1.5rem 0;
+	font-size: 1.1rem;
+}
+
+.ada-job-detail-description {
+	margin: 0 0 2rem 0;
+	line-height: 1.8;
+}
+
+.ada-job-detail-description * {
+	max-width: 100%;
+}
+
+/* Knock-out Questions */
+.ada-knockout-questions-section {
+	margin: 1.5rem 0;
+	padding: 1.5rem;
+	background: rgba(0, 0, 0, 0.05);
+	border-radius: 4px;
+}
+
+.ada-knockout-questions-section h3 {
+	margin: 0 0 1rem 0;
+	font-size: 1.1rem;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+	.ada-job-search {
+		flex-direction: column;
+	}
+
+	.ada-job-search-input,
+	.ada-job-search-button,
+	.ada-job-clear-search {
+		width: 100%;
+	}
+
+	.ada-job-modal-content {
+		padding: 1.5rem;
+		margin: 1rem;
+	}
+
+	.ada-job-detail-content {
+		padding: 1.5rem;
+	}
+}
+

@@ -1,0 +1,26 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 2,
+	"name": "ada-theme/ada-nav",
+	"title": "Ada Nav",
+	"category": "widgets",
+	"icon": "menu",
+	"description": "Display ATS navigation menu with links to Dashboard, Candidates, Requisitions, and other ATS pages.",
+	"keywords": [ "navigation", "menu", "ats", "ada" ],
+	"textdomain": "ada-theme",
+	"supports": {
+		"html": false,
+		"align": false,
+		"inserter": true
+	},
+	"attributes": {
+		"title": {
+			"type": "string",
+			"default": "ATS Navigation"
+		}
+	},
+	"editorScript": "ada-theme-ada-nav-editor",
+	"editorStyle": false,
+	"style": false
+}
+

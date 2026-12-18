@@ -1,0 +1,379 @@
+/**
+ * Ada Theme - Admin Styles
+ *
+ * @package AdaTheme
+ * @author Billy Wilcosky
+ * @since 1.0.0
+ */
+
+.ada-settings-section {
+	margin: 2rem 0;
+	padding: 1.5rem;
+	background: #fff;
+	border: 1px solid #ccc;
+}
+
+/* Game Mode Conversation Settings */
+.ada-conversation-status-card {
+	background: #fff;
+	border: 1px solid #ddd;
+	padding: 1rem;
+	margin: 1rem 0;
+}
+
+.ada-conversation-status-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-bottom: 0.5rem;
+	margin-bottom: 1rem;
+	border-bottom: 1px solid #eee;
+}
+
+.ada-conversation-status-header h4 {
+	margin: 0;
+}
+
+.ada-conversation-status-header-buttons {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.ada-end-game-btn {
+	background: #f0f0f0;
+	border: 1px solid #ccc;
+	color: #333;
+}
+
+.ada-end-game-btn:hover {
+	background: #e0e0e0;
+}
+
+.ada-end-game-btn.ada-end-game-active {
+	background: #d32f2f;
+	border-color: #c62828;
+	color: #fff;
+	font-weight: bold;
+}
+
+.ada-end-game-btn.ada-end-game-active:hover {
+	background: #c62828;
+}
+
+.ada-conversation-status-settings {
+	margin-top: 1rem;
+}
+
+.ada-conversation-choice {
+	background: #f9f9f9;
+	border: 1px solid #ddd;
+	padding: 1rem;
+	margin: 1rem 0;
+}
+
+.ada-conversation-choice h5 {
+	margin-top: 0;
+}
+
+.ada-conversation-choice label {
+	display: block;
+	margin: 0.5rem 0;
+	font-weight: 600;
+}
+
+.ada-conversation-choice textarea {
+	width: 100%;
+	margin-top: 0.25rem;
+}
+
+.ada-form-builder,
+.ada-application-builder {
+	border: 1px solid #ccc;
+	padding: 1rem;
+	background: #f9f9f9;
+	min-height: 200px;
+}
+
+.ada-form-field,
+.ada-application-step {
+	background: #fff;
+	border: 1px solid #ddd;
+	padding: 1rem;
+	margin: 0.5rem 0;
+	cursor: move;
+}
+
+.ada-form-field:hover,
+.ada-application-step:hover {
+	border-color: #0073aa;
+}
+
+.ada-form-field.ui-sortable-helper,
+.ada-application-step.ui-sortable-helper {
+	opacity: 0.5;
+}
+
+.ada-field-header,
+.ada-step-header {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid #eee;
+}
+
+.ada-field-handle,
+.ada-step-handle {
+	cursor: move;
+	font-size: 1.2rem;
+	color: #666;
+}
+
+.ada-field-settings,
+.ada-step-settings {
+	margin: 1rem 0;
+	padding: 1rem;
+	background: #f9f9f9;
+	border: 1px solid #ddd;
+}
+
+.ada-field-settings label,
+.ada-step-settings label {
+	display: block;
+	margin: 0.5rem 0;
+}
+
+.ada-field-settings input[type="text"],
+.ada-field-settings textarea,
+.ada-step-settings input[type="text"] {
+	width: 100%;
+	max-width: 400px;
+}
+
+.ada-add-field-section,
+.ada-add-step-section {
+	margin-top: 2rem;
+	padding: 1rem;
+	background: #fff;
+	border: 1px solid #ccc;
+}
+
+.ada-add-field-to-step {
+	margin-top: 1rem;
+	padding: 1rem;
+	background: #f0f0f0;
+	border: 1px solid #ddd;
+}
+
+.ada-step-fields {
+	margin-top: 1rem;
+	padding: 1rem;
+	background: #f9f9f9;
+	border: 1px solid #ddd;
+}
+
+.ada-step-fields-list {
+	margin: 1rem 0;
+}
+
+.ada-fields-list,
+.ada-steps-list {
+	margin: 1rem 0;
+}
+
+.ada-field-type {
+	color: #666;
+	font-size: 0.9em;
+	margin-left: auto;
+}
+
+/* Points Settings Styling */
+.ada-points-settings-card {
+	background: #fff;
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	padding: 1.5rem;
+	margin: 1.5rem 0;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.ada-points-settings-card h3 {
+	margin-top: 0;
+	padding-bottom: 0.75rem;
+	border-bottom: 2px solid #0073aa;
+	color: #23282d;
+}
+
+.ada-points-table {
+	margin-top: 1rem;
+}
+
+.ada-points-table th {
+	padding: 1rem 0.75rem;
+	font-weight: 600;
+	width: 200px;
+}
+
+.ada-points-table td {
+	padding: 1rem 0.75rem;
+}
+
+.ada-points-table .description {
+	margin-top: 0.5rem;
+	color: #646970;
+	font-style: italic;
+}
+
+/* Statuses Settings Styling */
+.ada-statuses-builder {
+	background: #f9f9f9;
+	border: 1px solid #ccc;
+	padding: 1rem;
+	min-height: 200px;
+}
+
+.ada-status-card {
+	background: #fff;
+	border: 1px solid #ddd;
+	padding: 1rem;
+	margin: 0.5rem 0;
+	cursor: move;
+}
+
+.ada-status-card:hover {
+	border-color: #0073aa;
+}
+
+.ada-status-header {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid #eee;
+}
+
+.ada-status-handle {
+	cursor: move;
+	font-size: 1.2rem;
+	color: #666;
+}
+
+.ada-status-name-display {
+	font-size: 1rem;
+	color: #23282d;
+	flex: 1;
+}
+
+.ada-status-slug-display {
+	color: #646970;
+	font-size: 0.9em;
+	font-family: monospace;
+}
+
+.ada-status-settings {
+	margin: 1rem 0;
+	padding: 1rem;
+	background: #f9f9f9;
+	border: 1px solid #ddd;
+}
+
+.ada-status-settings label {
+	display: block;
+	margin: 0.5rem 0;
+}
+
+.ada-status-settings input[type="text"] {
+	width: 100%;
+	max-width: 400px;
+}
+
+.ada-status-steps {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px solid #ddd;
+}
+
+.ada-status-steps h4 {
+	margin-top: 0;
+	color: #23282d;
+}
+
+.ada-status-step-item {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	background: #fff;
+	border: 1px solid #ddd;
+	padding: 0.75rem;
+	margin: 0.5rem 0;
+}
+
+.ada-step-handle {
+	cursor: move;
+	color: #666;
+	font-size: 1.1rem;
+}
+
+.ada-status-step-item input[type="text"] {
+	flex: 1;
+	margin: 0;
+}
+
+.ada-add-field-section,
+.ada-add-status-section {
+	margin-top: 2rem;
+	padding: 1rem;
+	background: #fff;
+	border: 1px solid #ccc;
+}
+
+.ada-add-field-section h3,
+.ada-add-status-section h3 {
+	margin-top: 0;
+	color: #23282d;
+}
+
+.ada-add-status-form {
+	display: flex;
+	gap: 1rem;
+	align-items: flex-end;
+	justify-content: center;
+	flex-wrap: wrap;
+}
+
+.ada-add-status-form input {
+	flex: 1;
+	min-width: 200px;
+	max-width: 300px;
+}
+
+.ada-statuses-list {
+	margin: 1rem 0;
+}
+
+/* Admin History Pages */
+.ada-admin-filters {
+	margin-bottom: 1.5rem;
+}
+
+.ada-admin-history-page .ada-admin-filters {
+	margin-bottom: 2rem;
+}
+
+/* Timeline and Activity History sections */
+.ada-ats-timeline-section .ada-admin-filters,
+.ada-ats-activity-section .ada-admin-filters,
+#ada-candidate-timeline + .ada-admin-filters,
+.ada-ats-timeline + .ada-admin-filters,
+.ada-ats-activity-list + .ada-admin-filters {
+	margin-bottom: 1.5rem;
+}
+
+.ada-admin-history-page #ada-activity-results,
+.ada-admin-history-page #ada-timeline-results {
+	margin-top: 2rem;
+}
+
