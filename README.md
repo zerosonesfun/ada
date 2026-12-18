@@ -8,9 +8,11 @@ A comprehensive Applicant Tracking System built as a WordPress theme, featuring 
 - ✅ Fully dynamic candidate status system (no hardcoded status names required)
 - ✅ Custom requisition and application form fields
 - ✅ Intelligent resume parsing with automatic field population
+- ✅ Private resume storage (staff-only authenticated downloads)
 - ✅ Per-requisition candidate status tracking
+- ✅ Two appearances: **Basic** (default, professional) and **Retro** (terminal aesthetic)
 - ✅ Gamification system with points and achievements
-- ✅ Game Mode for engaging candidate interactions
+- ✅ Game Mode for engaging candidate interactions (**Retro theme only**)
 - ✅ Embeddable job listings for external websites
 
 ## Table of Contents
@@ -55,11 +57,20 @@ If you don't have WordPress installed:
 
 ### Step 2: Install the Ada Theme
 
-1. Upload the `Ada` theme folder to `/wp-content/themes/`
-2. Log in to your WordPress admin dashboard
-3. Navigate to **Appearance > Themes**
-4. Find "Ada" in the theme list
-5. Click **Activate**
+1. Upload the `Ada` theme folder to `/wp-content/themes/` (or clone from GitHub into that path)
+2. From the theme directory, install PHP dependencies (required for PDF resume parsing):
+
+```bash
+cd wp-content/themes/Ada
+composer install --no-dev
+```
+
+3. Log in to your WordPress admin dashboard
+4. Navigate to **Appearance > Themes**
+5. Find "Ada" in the theme list
+6. Click **Activate**
+
+Ada ships with the **Basic** appearance by default. Switch to **Retro** anytime under **Appearance > Ada Settings > Appearance**.
 
 ### Step 3: Flush Permalinks
 
@@ -86,7 +97,6 @@ Navigate to **Appearance > Ada Settings** (or directly to `wp-admin/themes.php?p
 #### General Tab
 
 - **Logo**: Upload your company logo (recommended: 45px height)
-- **Favicon**: Upload a favicon for browser tabs
 - **Timezone**: Set your timezone for accurate timestamps
 - **Cloudflare Turnstile** (optional):
   - Site Key: Your Turnstile site key
@@ -152,23 +162,30 @@ Configure the points system for recruiters:
   - `status_progression`: Points for moving a candidate forward (default: 0.5)
   - Custom status points: Points for moving to specific statuses
 - **Spend Points Email**: Email address to receive notifications when recruiters spend points
+- **Game Mode** (shown when Appearance is set to **Retro**):
+  - Enable/disable Game Mode
+  - Configure conversations and end-game status
+  - Game Mode is not available on the Basic theme
 
 #### Embed Settings Tab
 
 Configure the embed system for external job listings:
 
-- **API Key**: Generate a unique API key for embed authentication
-- **Whitelist Domains**: Add domains allowed to embed your jobs (one per line)
+- **API Key**: Included in the embed snippet for your reference (job listing REST endpoints are public)
+- **Whitelist Domains**: Domains allowed to submit applications from embeds (Origin/Referer checks), one per line
   - Example: `example.com`, `jobs.example.com`
-  - Leave blank to allow all domains (not recommended for production)
+  - Cross-origin apply requests require a matching whitelist entry
 
-#### Retro Theme Tab
+#### Appearance Tab
 
-Customize the retro terminal aesthetic:
+Choose the look of Ada across the whole site (including the ATS):
 
-- **Colors**: Adjust color scheme
-- **Font**: Choose font family
-- **Scanlines**: Toggle scanline effect
+- **Theme**:
+  - **Basic** (default): Clean professional look; brandable primary color on a white background
+  - **Retro**: Terminal aesthetic; unlocks Game Mode
+- **Basic options**: Primary/brand color (text, borders, buttons)
+- **Retro options**: Font (Pixel or Monospace), scanlines on/off
+- **Favicon**: Upload a favicon for browser tabs
 
 ### 2. Create User Accounts
 
@@ -182,9 +199,9 @@ Navigate to **Users > Add New** to create user accounts for your team.
 4. **Role**: Select one of the following:
    - **Administrator**: Full access to WordPress and ATS
    - **Editor**: Full ATS access (can manage all candidates and requisitions)
-   - **Recruiter**: Can manage candidates, update statuses, view requisitions
+   - **Recruiter**: Can manage candidates, update statuses, approve requisitions, and assign recruiters
    - **Hiring Manager**: Can view candidates, create and edit requisitions
-   - **ATS Approver**: Can approve requisitions and assign recruiters
+   - **ATS Approver**: Can approve requisitions, assign recruiters, and view candidates
 5. Click **Add New User**
 
 #### Setting User Roles
@@ -258,9 +275,10 @@ After creating a user, you can change their role:
 - ✅ Add notes and timeline events
 - ✅ Assign tags to candidates
 - ✅ View and earn points
+- ✅ Approve requisitions
+- ✅ Assign recruiters to requisitions
+- ✅ Use Game Mode (when Appearance is Retro and Game Mode is enabled)
 - ❌ Cannot delete candidates
-- ❌ Cannot approve requisitions
-- ❌ Cannot assign recruiters
 - ❌ Cannot manage settings
 
 **Use Case**: Recruiters who actively manage candidates through the hiring process
@@ -313,7 +331,8 @@ After creating a user, you can change their role:
 - ✅ Submit new requisitions
 - ✅ Approve requisitions
 - ✅ Assign recruiters to requisitions
-- ❌ Cannot view candidates
+- ✅ View candidates (Candidates is hidden from the sidebar nav; direct URLs like `/ats/candidates` still work)
+- ❌ Cannot edit candidates or update statuses
 - ❌ Cannot manage settings
 
 **Use Case**: HR directors or executives who approve job postings and assign recruiters
@@ -323,6 +342,7 @@ After creating a user, you can change their role:
 - Requisitions: `/ats/requisitions`
 - Requisition Details: `/ats/requisition/{id}`
 - Submit Requisition: `/ats/submit-requisition`
+- Candidates: `/ats/candidates` (view access; not linked in the Approver sidebar)
 
 ---
 
@@ -362,12 +382,15 @@ The Ada ATS automatically parses uploaded resumes to extract:
 
 When a candidate uploads a resume:
 
-1. **Upload**: File is uploaded to WordPress media library
+1. **Upload**: File is stored privately under `wp-content/uploads/ada-resumes/` (not publicly linked; Apache deny via `.htaccess`)
 2. **Parse**: System extracts text using appropriate parser (PDF or Word)
 3. **Extract Contact Info**: Name, email, and phone are identified
 4. **Extract Skills**: Comprehensive skill patterns are matched against resume text
-5. **Store**: All data is saved to the candidate profile
+5. **Store**: Path meta (`ada_resume_path`) and parsed data are saved on the candidate profile
 6. **Auto-fill**: Application form fields are automatically populated
+7. **Staff download**: Authorized users download via authenticated REST (`/wp-json/ada/v1/candidates/{id}/resume`) with the `read_ada_candidates` capability
+
+**Note:** On nginx hosts, `.htaccess` is ignored—add a location deny for `/wp-content/uploads/ada-resumes/` if you want an extra filesystem-level block. Correctness still depends on never exposing direct file URLs.
 
 ### Step-by-Step Feedback
 
@@ -612,7 +635,7 @@ Navigate to `/ats/candidate/{id}` to view full candidate information.
 #### Candidate Information
 
 - **Basic Info**: Name, email, phone
-- **Resume**: View/download resume
+- **Resume**: View/download resume (authenticated; private storage)
 - **Parsed Resume Text**: Scrollable box with extracted text
 - **Tags**: Skills extracted from resume (click to remove)
 - **Rating**: Star rating (average of all recruiter ratings)
@@ -770,20 +793,20 @@ The embed system allows you to display job listings and application forms on ext
 ### Setup
 
 1. Go to **Appearance > Ada Settings > Embed Settings**
-2. **Generate API Key**: Click "Generate" to create a unique API key
-3. **Whitelist Domains**: Add domains allowed to embed your jobs (one per line)
+2. **Generate API Key** (optional): Included in the embed snippet for your records
+3. **Whitelist Domains**: Add domains that may submit applications from embeds (one per line)
    - Example: `example.com`
-   - Leave blank to allow all domains (not recommended)
+   - Required for cross-origin apply/upload requests
+4. Copy the embed snippet and paste it into your external site’s HTML (include a `.ada-job-embed` container—see below)
 
-### Getting the Embed Code
+### Embed Markup
 
-1. Go to **Appearance > Ada Settings > Embed Settings**
-2. Copy the embed snippet displayed on the page
-3. Paste into your external website's HTML
-
-### Embed Code Format
+Add a container on the host page, then load the embed script:
 
 ```html
+<div class="ada-job-embed"></div>
+<!-- Optional single job: <div class="ada-job-embed" data-job-id="123"></div> -->
+
 <script type="text/javascript">
 (function() {
     var adaEmbed = document.createElement('script');
@@ -798,31 +821,30 @@ The embed system allows you to display job listings and application forms on ext
 </script>
 ```
 
+Style the host container as needed:
+
+```css
+.ada-job-embed {
+    /* Your custom styles */
+}
+```
+
 ### Embed Features
 
 - **Job Listings**: Display all approved jobs
 - **Search**: Search jobs by keyword
 - **Filters**: Filter by location, department, salary range
 - **Job Details**: View full job description
-- **Application Form**: Complete application inline (not in modal)
+- **Application Form**: Apply from the embed (list and single-job flows)
 - **Resume Parsing**: Same step-by-step parsing as main site
 - **Auto-fill**: Fields auto-populate after resume upload
 
-### Embed Container
-
-The embed will automatically create a container element. You can style it with CSS:
-
-```css
-.ada-embed-container {
-    /* Your custom styles */
-}
-```
-
 ### Security
 
-- Embed requests are validated against whitelisted domains
-- API key is required for authentication
-- Nonce validation is optional for embeds (handled by whitelist)
+- Job listing REST endpoints are public (same as `/ats/jobs`)
+- Cross-origin application/upload requests are checked against the domain whitelist (Origin/Referer)
+- Same-site requests can use the WordPress REST nonce
+- The API key in the snippet is for your configuration convenience; listing endpoints do not require it
 
 ---
 
@@ -831,6 +853,13 @@ The embed will automatically create a container element. You can style it with C
 ### Overview
 
 The gamification system awards points to recruiters for various actions, encouraging engagement and productivity.
+
+**Game Mode** (interactive candidate conversations, bonuses, and related UI) is available only when:
+
+1. Appearance is set to **Retro**, and
+2. Game Mode is enabled under **Ada Settings > Gamification**
+
+On the **Basic** theme, Game Mode controls are hidden and the Game Mode UI is not loaded. Points earning/spending still work on both themes.
 
 ### Earning Points
 
@@ -882,6 +911,7 @@ Navigate to **Appearance > Ada Settings** to access all configuration options.
 
 - Points map (points per action)
 - Spend points email
+- Game Mode settings (when Appearance is **Retro**)
 
 #### 2. Requisition Form
 
@@ -905,19 +935,20 @@ Navigate to **Appearance > Ada Settings** to access all configuration options.
 
 #### 5. Embed Settings
 
-- API key generation
-- Domain whitelist
+- Embed snippet and API key
+- Domain whitelist for cross-origin applications
 
-#### 6. Retro Theme
+#### 6. Appearance
 
-- Color customization
-- Font selection
-- Scanline effect toggle
+- Theme: **Basic** (default) or **Retro**
+- Basic: primary/brand color
+- Retro: font (Pixel/Monospace) and scanlines
+- Favicon upload
+- Game Mode is Retro-only
 
 #### 7. General
 
 - Logo upload
-- Favicon upload
 - Timezone setting
 - Cloudflare Turnstile keys
 
@@ -1151,11 +1182,11 @@ Follow this complete workflow to test all features:
 
 ### Security
 
-- All ATS pages require login (except public job listings)
-- Public application endpoints validate nonces and Turnstile (if configured)
-- Embed system uses domain whitelisting and API keys
+- All ATS pages require login (except public job listings and public apply flows)
+- Public application endpoints validate Turnstile (if configured) and Origin/Referer or REST nonce as applicable
+- Embed cross-origin applies use domain whitelisting
 - All user input is sanitized and escaped
-- File uploads are validated and stored securely
+- Resume uploads are validated (type/size) and stored in a private uploads directory; staff downloads require authentication and `read_ada_candidates`
 
 ### Performance
 
@@ -1168,17 +1199,18 @@ Follow this complete workflow to test all features:
 
 - Candidates: Custom post type `ada_candidate`
 - Requisitions: Custom post type `ada_requisition`
-- Resume files: WordPress media library
+- Resume files: Private directory `wp-content/uploads/ada-resumes/` (meta key `ada_resume_path`; legacy `ada_resume_url` is migrated when accessed)
 - Parsed text: Post meta `ada_parsed_resume_text`
 - Tags: Post meta `ada_tags`
 - Status: Post meta `ada_status_requisition_{id}` (per-requisition)
 - Timeline: Post meta `ada_timeline_requisition_{id}` (per-requisition)
 - Points: User meta `ada_points`
+- Appearance: Option `ada_ui_theme` (`basic` or `retro`; default `basic`)
 
 ### Cleanup
 
-- Resumes are automatically deleted when candidate is deleted
-- Orphaned resumes (not linked to any candidate) are cleaned up daily via WP-Cron
+- Resumes are automatically deleted when a candidate is deleted
+- Orphaned files under `ada-resumes/` (not referenced by `ada_resume_path`) are cleaned up daily via WP-Cron
 - Timeline events are stored indefinitely (no automatic cleanup)
 
 ---
@@ -1190,7 +1222,8 @@ For issues, questions, or feature requests, please contact the theme developer o
 ---
 
 **Version**: 1.2.1  
-**Last Updated**: 2025  
+**Last Updated**: 2026  
 **Author**: Billy Wilcosky  
-**License**: [MIT](LICENSE)
+**License**: [MIT](LICENSE)  
+**Repository**: [github.com/zerosonesfun/ada](https://github.com/zerosonesfun/ada)
 
