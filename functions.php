@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define theme constants
-define( 'ADA_THEME_VERSION', '1.2.1' );
+define( 'ADA_THEME_VERSION', '1.2.2' );
 define( 'ADA_THEME_PATH', get_template_directory() );
 define( 'ADA_THEME_URL', get_template_directory_uri() );
 define( 'ADA_THEME_INC', ADA_THEME_PATH . '/app' );

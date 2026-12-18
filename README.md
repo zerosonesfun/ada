@@ -1221,7 +1221,7 @@ For issues, questions, or feature requests, please contact the theme developer o
 
 ---
 
-**Version**: 1.2.1  
+**Version**: 1.2.2  
 **Last Updated**: 2026  
 **Author**: Billy Wilcosky  
 **License**: [MIT](LICENSE)  
