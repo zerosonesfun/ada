@@ -815,6 +815,60 @@ class Candidate {
 	}
 
 	/**
+	 * Collect unique tags across all candidates (for filter autocomplete).
+	 *
+	 * @return array Sorted unique tag strings.
+	 */
+	public static function get_all_unique_tags() {
+		global $wpdb;
+
+		$rows = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT pm.meta_value
+				FROM {$wpdb->postmeta} pm
+				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				WHERE pm.meta_key = %s
+				AND p.post_type = %s
+				AND p.post_status = %s",
+				'ada_tags',
+				'ada_candidate',
+				'publish'
+			)
+		);
+
+		$tags = array();
+		if ( ! is_array( $rows ) ) {
+			return $tags;
+		}
+
+		foreach ( $rows as $row ) {
+			$parsed = maybe_unserialize( $row );
+			if ( is_array( $parsed ) ) {
+				foreach ( $parsed as $tag ) {
+					if ( ! is_string( $tag ) ) {
+						continue;
+					}
+					$tag = trim( $tag );
+					if ( '' === $tag || preg_match( '/^a:\d+:/', $tag ) ) {
+						continue;
+					}
+					$tags[ strtolower( $tag ) ] = $tag;
+				}
+			} elseif ( is_string( $row ) ) {
+				$tag = trim( $row );
+				if ( '' === $tag || preg_match( '/^a:\d+:/', $tag ) ) {
+					continue;
+				}
+				$tags[ strtolower( $tag ) ] = $tag;
+			}
+		}
+
+		$tags = array_values( $tags );
+		natcasesort( $tags );
+		return array_values( $tags );
+	}
+
+	/**
 	 * Set candidate tags
 	 *
 	 * @param int   $candidate_id Candidate post ID

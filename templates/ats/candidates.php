@@ -14,7 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Get all statuses for dropdown
 $all_statuses = \AdaTheme\ATS\Models\Candidate::get_all_statuses();
+$all_tags     = \AdaTheme\ATS\Models\Candidate::get_all_unique_tags();
 ?>
+<script type="application/json" id="ada-candidate-tags-data"><?php echo wp_json_encode( array_values( $all_tags ) ); ?></script>
 <div class="ada-ats-candidates">
 	<h1 class="ada-ats-page-title"><?php esc_html_e( 'Candidates', 'ada-theme' ); ?></h1>
 	
@@ -77,15 +79,30 @@ $all_statuses = \AdaTheme\ATS\Models\Candidate::get_all_statuses();
 	<?php endif; ?>
 	
 	<div class="ada-ats-filters">
-		<label for="ada-filter-search" class="ada-filter-search-label">
-			<?php esc_html_e( 'Search:', 'ada-theme' ); ?>
+		<div class="ada-filter-search-label">
+			<div class="ada-filter-search-heading">
+				<label for="ada-filter-search"><?php esc_html_e( 'Search:', 'ada-theme' ); ?></label>
+				<button type="button" id="ada-search-help-toggle" class="ada-search-help-toggle" aria-expanded="false" aria-controls="ada-search-help-popover" title="<?php esc_attr_e( 'Boolean search help', 'ada-theme' ); ?>">?</button>
+			</div>
 			<input type="text" id="ada-filter-search" name="search" placeholder="<?php esc_attr_e( 'Name, email, tags, resume keywords…', 'ada-theme' ); ?>" autocomplete="off">
-			<span class="ada-filter-search-hint"><?php esc_html_e( 'Boolean: AND (default), OR, NOT, +must, -exclude, "exact phrase"', 'ada-theme' ); ?></span>
-		</label>
+			<div id="ada-search-help-popover" class="ada-search-help-popover" hidden>
+				<p class="ada-search-help-title"><?php esc_html_e( 'Boolean operators', 'ada-theme' ); ?></p>
+				<ul>
+					<li><code>python django</code> — <?php esc_html_e( 'AND (default)', 'ada-theme' ); ?></li>
+					<li><code>python OR java</code> — <?php esc_html_e( 'match either term', 'ada-theme' ); ?></li>
+					<li><code>python NOT junior</code> <?php esc_html_e( 'or', 'ada-theme' ); ?> <code>-junior</code> — <?php esc_html_e( 'exclude', 'ada-theme' ); ?></li>
+					<li><code>+sql</code> — <?php esc_html_e( 'must include', 'ada-theme' ); ?></li>
+					<li><code>"machine learning"</code> — <?php esc_html_e( 'exact phrase', 'ada-theme' ); ?></li>
+				</ul>
+			</div>
+		</div>
 
-		<label for="ada-filter-tag">
+		<label for="ada-filter-tag" class="ada-filter-tag-label">
 			<?php esc_html_e( 'Tag:', 'ada-theme' ); ?>
-			<input type="text" id="ada-filter-tag" name="tag" placeholder="<?php esc_attr_e( 'Exact tag filter', 'ada-theme' ); ?>" autocomplete="off">
+			<span class="ada-tag-autocomplete">
+				<input type="text" id="ada-filter-tag" name="tag" placeholder="<?php esc_attr_e( 'Exact tag filter', 'ada-theme' ); ?>" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ada-tag-suggestions">
+				<ul id="ada-tag-suggestions" class="ada-tag-suggestions" role="listbox" hidden></ul>
+			</span>
 		</label>
 		
 		<label for="ada-filter-requisition-id">

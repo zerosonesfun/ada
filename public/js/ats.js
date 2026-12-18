@@ -61,6 +61,7 @@
 		init: function() {
 			// Only load data if we're on the appropriate pages
 			if ($('#ada-candidates-list').length) {
+				this.initCandidateFiltersUi();
 				this.loadCandidates();
 			}
 			if ($('#ada-requisitions-list').length) {
@@ -81,11 +82,188 @@
 			this.setupEventHandlers();
 		},
 
+		initCandidateFiltersUi: function() {
+			this.candidateTagSuggestions = [];
+			const tagDataEl = document.getElementById('ada-candidate-tags-data');
+			if (tagDataEl) {
+				try {
+					const parsed = JSON.parse(tagDataEl.textContent || '[]');
+					if (Array.isArray(parsed)) {
+						this.candidateTagSuggestions = parsed.filter(function(t) {
+							return typeof t === 'string' && t.trim().length > 0;
+						});
+					}
+				} catch (e) {
+					this.candidateTagSuggestions = [];
+				}
+			}
+
+			this.setupSearchHelpPopover();
+			this.setupTagAutocomplete();
+		},
+
+		setupSearchHelpPopover: function() {
+			const $toggle = $('#ada-search-help-toggle');
+			const $popover = $('#ada-search-help-popover');
+			if (!$toggle.length || !$popover.length) {
+				return;
+			}
+
+			const closeHelp = function() {
+				$popover.attr('hidden', true);
+				$toggle.attr('aria-expanded', 'false');
+			};
+
+			$toggle.off('click.adaSearchHelp').on('click.adaSearchHelp', function(e) {
+				e.preventDefault();
+				e.stopPropagation();
+				const isOpen = !$popover.attr('hidden');
+				if (isOpen) {
+					closeHelp();
+				} else {
+					$popover.removeAttr('hidden');
+					$toggle.attr('aria-expanded', 'true');
+				}
+			});
+
+			$(document).off('click.adaSearchHelp').on('click.adaSearchHelp', function(e) {
+				if ($(e.target).closest('#ada-search-help-toggle, #ada-search-help-popover').length) {
+					return;
+				}
+				closeHelp();
+			});
+
+			$(document).off('keydown.adaSearchHelp').on('keydown.adaSearchHelp', function(e) {
+				if (e.key === 'Escape' || e.keyCode === 27) {
+					closeHelp();
+				}
+			});
+		},
+
+		setupTagAutocomplete: function() {
+			const $input = $('#ada-filter-tag');
+			const $list = $('#ada-tag-suggestions');
+			if (!$input.length || !$list.length) {
+				return;
+			}
+
+			const self = this;
+			let activeIndex = -1;
+
+			const closeList = function() {
+				$list.attr('hidden', true).empty();
+				$input.attr('aria-expanded', 'false');
+				activeIndex = -1;
+			};
+
+			const renderList = function(matches) {
+				$list.empty();
+				if (!matches.length) {
+					closeList();
+					return;
+				}
+
+				matches.slice(0, 12).forEach(function(tag, index) {
+					const $item = $('<li role="option" class="ada-tag-suggestion-item"></li>');
+					$item.attr('data-index', index).attr('data-value', tag).text(tag);
+					if (index === activeIndex) {
+						$item.addClass('is-active').attr('aria-selected', 'true');
+					}
+					$list.append($item);
+				});
+				$list.removeAttr('hidden');
+				$input.attr('aria-expanded', 'true');
+			};
+
+			const filterTags = function(query) {
+				const q = (query || '').trim().toLowerCase();
+				const source = self.candidateTagSuggestions || [];
+				if (!q) {
+					return source.slice(0, 12);
+				}
+				return source.filter(function(tag) {
+					return tag.toLowerCase().indexOf(q) !== -1;
+				});
+			};
+
+			const selectTag = function(tag) {
+				$input.val(tag);
+				closeList();
+				$input.trigger('focus');
+			};
+
+			$input.off('.adaTagAc')
+				.on('focus.adaTagAc input.adaTagAc', function() {
+					activeIndex = -1;
+					renderList(filterTags($input.val()));
+				})
+				.on('blur.adaTagAc', function() {
+					// Delay so click on a suggestion still registers.
+					setTimeout(closeList, 150);
+				})
+				.on('keydown.adaTagAc', function(e) {
+					const matches = filterTags($input.val());
+					const isOpen = !$list.attr('hidden') && $list.find('.ada-tag-suggestion-item').length;
+
+					if (e.key === 'ArrowDown' || e.keyCode === 40) {
+						e.preventDefault();
+						if (!matches.length) {
+							return;
+						}
+						activeIndex = Math.min(activeIndex + 1, Math.min(matches.length, 12) - 1);
+						if (activeIndex < 0) {
+							activeIndex = 0;
+						}
+						renderList(matches);
+						return;
+					}
+
+					if (e.key === 'ArrowUp' || e.keyCode === 38) {
+						if (!isOpen) {
+							return;
+						}
+						e.preventDefault();
+						activeIndex = Math.max(activeIndex - 1, 0);
+						renderList(matches);
+						return;
+					}
+
+					if ((e.key === 'Enter' || e.keyCode === 13) && isOpen && activeIndex >= 0) {
+						e.preventDefault();
+						e.stopPropagation();
+						const value = matches[activeIndex];
+						if (value) {
+							selectTag(value);
+						}
+						return;
+					}
+
+					if (e.key === 'Escape' || e.keyCode === 27) {
+						if (isOpen) {
+							e.preventDefault();
+							closeList();
+						}
+						return;
+					}
+
+					if (e.key === 'Enter' || e.keyCode === 13) {
+						e.preventDefault();
+						closeList();
+						AdaATS.filterCandidates(e);
+					}
+				});
+
+			$list.off('mousedown.adaTagAc').on('mousedown.adaTagAc', '.ada-tag-suggestion-item', function(e) {
+				e.preventDefault();
+				selectTag($(this).data('value'));
+			});
+		},
+
 		setupEventHandlers: function() {
 			// Filter candidates
 			$('#ada-filter-candidates-apply').on('click', this.filterCandidates.bind(this));
 			$('#ada-filter-candidates-clear').on('click', this.clearCandidateFilters.bind(this));
-			$('#ada-filter-search, #ada-filter-tag').on('keydown', function(e) {
+			$('#ada-filter-search').on('keydown', function(e) {
 				if (e.key === 'Enter' || e.keyCode === 13) {
 					e.preventDefault();
 					AdaATS.filterCandidates(e);
