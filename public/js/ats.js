@@ -75,6 +75,9 @@
 			if ($('#ada-requisition-candidates-container').length) {
 				this.initRequisitionCandidates();
 			}
+			if ($('#ada-jobs-list').length || $('#ada-job-content').length) {
+				this.initPublicJobs();
+			}
 			this.setupEventHandlers();
 		},
 
@@ -1651,7 +1654,7 @@
 			if (statusDiv.length === 0) {
 				$('#ada-candidate-resume').after('<div id="ada-resume-upload-status" style="margin-top: 0.5rem;"></div>');
 			}
-			$('#ada-resume-upload-status').html('<span style="color: #00ff00;">Uploading and parsing resume...</span>').show();
+			$('#ada-resume-upload-status').html('<span class="ada-status-ok">Uploading and parsing resume...</span>').show();
 			
 			$.ajax({
 				url: adaATS.apiUrl + 'upload-resume',
@@ -1669,14 +1672,14 @@
 					
 					if (isSuccess) {
 						const message = responseData.parsed ? 'Resume uploaded and parsed successfully!' : 'Resume uploaded successfully!';
-						$('#ada-resume-upload-status').html('<span style="color: #00ff00;">✓ ' + self.escapeHtml(message) + '</span>').show();
+						$('#ada-resume-upload-status').html('<span class="ada-status-ok">✓ ' + self.escapeHtml(message) + '</span>').show();
 						// Reload candidate to show parsed text and tags
 						setTimeout(function() {
 							AdaATS.loadCandidate(candidateId);
 						}, 500);
 					} else {
 						const errorMsg = responseData.message || response.message || 'Unknown error';
-						$('#ada-resume-upload-status').html('<span style="color: #ff0000;">Error: ' + self.escapeHtml(errorMsg) + '</span>').show();
+						$('#ada-resume-upload-status').html('<span class="ada-status-error">Error: ' + self.escapeHtml(errorMsg) + '</span>').show();
 						adaAlert('Error: ' + errorMsg);
 					}
 				},
@@ -1685,7 +1688,7 @@
 					if (xhr.responseJSON && xhr.responseJSON.message) {
 						errorMsg = self.escapeHtml(xhr.responseJSON.message);
 					}
-					$('#ada-resume-upload-status').html('<span style="color: #ff0000;">' + errorMsg + '</span>').show();
+					$('#ada-resume-upload-status').html('<span class="ada-status-error">' + errorMsg + '</span>').show();
 					adaAlert(errorMsg);
 				}
 			});
@@ -2336,8 +2339,98 @@
 				return;
 			}
 
-			// Otherwise load job list
-			this.loadPublicJobs(1, false);
+			this.bindPublicJobFilters();
+			this.hydratePublicJobFilters(function() {
+				AdaATS.loadPublicJobs(1, false);
+			});
+		},
+
+		bindPublicJobFilters: function() {
+			$(document).off('click.adaJobsFilter', '#ada-filter-jobs-apply').on('click.adaJobsFilter', '#ada-filter-jobs-apply', function(e) {
+				e.preventDefault();
+				AdaATS.loadPublicJobs(1, false);
+			});
+
+			$(document).off('click.adaJobsFilter', '#ada-filter-jobs-clear').on('click.adaJobsFilter', '#ada-filter-jobs-clear', function(e) {
+				e.preventDefault();
+				$('#ada-job-search').val('');
+				$('.ada-ats-input[id^="ada-filter-"], select.ada-ats-input[id^="ada-filter-"]').each(function() {
+					$(this).val('');
+				});
+				AdaATS.loadPublicJobs(1, false);
+			});
+
+			$(document).off('click.adaJobsFilter', '#ada-load-more-jobs').on('click.adaJobsFilter', '#ada-load-more-jobs', function(e) {
+				e.preventDefault();
+				const page = parseInt($(this).data('page'), 10) || 2;
+				AdaATS.loadPublicJobs(page, true);
+			});
+
+			$(document).off('keydown.adaJobsFilter', '#ada-job-search').on('keydown.adaJobsFilter', '#ada-job-search', function(e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					AdaATS.loadPublicJobs(1, false);
+				}
+			});
+		},
+
+		hydratePublicJobFilters: function(done) {
+			const finish = typeof done === 'function' ? done : function() {};
+			if (typeof adaATS === 'undefined' || !adaATS.apiUrl) {
+				finish();
+				return;
+			}
+
+			$.ajax({
+				url: adaATS.apiUrl + 'jobs/filters',
+				type: 'GET',
+				success: function(filters) {
+					if (!filters || typeof filters !== 'object') {
+						finish();
+						return;
+					}
+
+					Object.keys(filters).forEach(function(fieldName) {
+						const data = filters[fieldName];
+						const $input = $('#ada-filter-' + fieldName);
+						if (!$input.length || !data || data.values == null) {
+							return;
+						}
+
+						const values = data.values;
+						const isMap = values && !Array.isArray(values) && typeof values === 'object';
+						const hasValues = isMap ? Object.keys(values).length > 0 : (Array.isArray(values) && values.length > 0);
+						if (!hasValues) {
+							return;
+						}
+
+						const current = $input.val() || '';
+						const $select = $('<select>', {
+							id: $input.attr('id'),
+							'class': 'ada-ats-input'
+						});
+						$select.append($('<option>', { value: '', text: 'All' }));
+
+						if (isMap) {
+							Object.keys(values).forEach(function(key) {
+								$select.append($('<option>', { value: key, text: values[key] }));
+							});
+						} else {
+							values.forEach(function(value) {
+								$select.append($('<option>', { value: value, text: value }));
+							});
+						}
+
+						$select.val(current);
+						$input.replaceWith($select);
+					});
+
+					finish();
+				},
+				error: function() {
+					finish();
+				}
+			});
 		},
 
 		loadPublicJobs: function(page, append) {
@@ -2655,7 +2748,7 @@
 						// Validate file type
 						const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 						if (!allowedTypes.includes(file.type)) {
-							statusDiv.html('<span style="color: #ff0000;">Invalid file type. Please select a PDF or Word document.</span>').show();
+							statusDiv.html('<span class="ada-status-error">Invalid file type. Please select a PDF or Word document.</span>').show();
 							fileInput.value = '';
 							uploadBtn.hide();
 							return;
@@ -2663,7 +2756,7 @@
 						
 						// Validate file size (5MB max)
 						if (file.size > 5 * 1024 * 1024) {
-							statusDiv.html('<span style="color: #ff0000;">File size exceeds 5MB limit.</span>').show();
+							statusDiv.html('<span class="ada-status-error">File size exceeds 5MB limit.</span>').show();
 							fileInput.value = '';
 							uploadBtn.hide();
 							return;
@@ -2706,7 +2799,7 @@
 					
 					// Disable button and show loading
 					uploadBtn.prop('disabled', true).text('Uploading...');
-					statusDiv.html('<span style="color: #00ff00;">Uploading and parsing resume...</span>').show();
+					statusDiv.html('<span class="ada-status-ok">Uploading and parsing resume...</span>').show();
 					
 					// Upload and parse
 					self.uploadResumeForParsing(jobId, file, function() {
@@ -2756,9 +2849,9 @@
 			
 			// Helper function to update status with step
 			const updateStatus = function(step, isError = false) {
-				const color = isError ? '#ff0000' : '#00ff00';
+				const cls = isError ? 'ada-status-error' : 'ada-status-ok';
 				const icon = isError ? '✗' : '✓';
-				statusDiv.html('<span style="color: ' + color + ';">' + icon + ' ' + self.escapeHtml(step) + '</span>').show();
+				statusDiv.html('<span class="' + cls + '">' + icon + ' ' + self.escapeHtml(step) + '</span>').show();
 			};
 			
 			// Show initial upload step

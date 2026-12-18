@@ -630,7 +630,7 @@
 						const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 						if (!allowedTypes.includes(file.type)) {
 							if (statusDiv) {
-								statusDiv.innerHTML = '<span style="color: #ff0000;">Invalid file type. Please select a PDF or Word document.</span>';
+								statusDiv.innerHTML = '<span class="ada-status-error">Invalid file type. Please select a PDF or Word document.</span>';
 								statusDiv.style.display = 'block';
 							}
 							fileInput.value = '';
@@ -641,7 +641,7 @@
 						// Validate file size (5MB max)
 						if (file.size > 5 * 1024 * 1024) {
 							if (statusDiv) {
-								statusDiv.innerHTML = '<span style="color: #ff0000;">File size exceeds 5MB limit.</span>';
+								statusDiv.innerHTML = '<span class="ada-status-error">File size exceeds 5MB limit.</span>';
 								statusDiv.style.display = 'block';
 							}
 							fileInput.value = '';
@@ -690,7 +690,7 @@
 					uploadBtn.disabled = true;
 					uploadBtn.textContent = 'Uploading...';
 					if (statusDiv) {
-						statusDiv.innerHTML = '<span style="color: #00ff00;">Uploading and parsing resume...</span>';
+						statusDiv.innerHTML = '<span class="ada-status-ok">Uploading and parsing resume...</span>';
 						statusDiv.style.display = 'block';
 					}
 					
@@ -722,10 +722,10 @@
 			
 			// Helper function to update status with step
 			const updateStatus = function(step, isError = false) {
-				const color = isError ? '#ff0000' : '#00ff00';
+				const cls = isError ? 'ada-status-error' : 'ada-status-ok';
 				const icon = isError ? '✗' : '✓';
 				if (statusDiv) {
-					statusDiv.innerHTML = '<span style="color: ' + color + ';">' + icon + ' ' + self.escapeHtml(step) + '</span>';
+					statusDiv.innerHTML = '<span class="' + cls + '">' + icon + ' ' + self.escapeHtml(step) + '</span>';
 					statusDiv.style.display = 'block';
 				}
 			};

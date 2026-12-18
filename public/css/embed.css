@@ -11,6 +11,16 @@
 	font-family: inherit;
 	font-size: inherit;
 	color: inherit;
+	--ada-status-ok: var(--ada-text, currentColor);
+	--ada-status-error: #b00020;
+}
+
+.ada-job-embed .ada-status-ok {
+	color: var(--ada-status-ok);
+}
+
+.ada-job-embed .ada-status-error {
+	color: var(--ada-status-error);
 }
 
 .ada-job-embed * {

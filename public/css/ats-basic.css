@@ -23,6 +23,17 @@
 	--ada-retro-accent: var(--ada-accent);
 	--ada-retro-shadow: var(--ada-shadow);
 	--ada-radius: 5px;
+	--ada-status-ok: var(--ada-text);
+	--ada-status-error: #b00020;
+}
+
+/* Status messages (resume upload/parse feedback) */
+.ada-status-ok {
+	color: var(--ada-status-ok);
+}
+
+.ada-status-error {
+	color: var(--ada-status-error);
 }
 
 /* Resume Upload Button Hidden State */

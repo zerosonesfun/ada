@@ -163,12 +163,12 @@ class REST {
 		$job_id      = $request->get_param( 'job_id' );
 		$page        = $request->get_param( 'page' );
 		$per_page    = $request->get_param( 'per_page' );
-		$search      = $request->get_param( 'search' );
-		$location    = $request->get_param( 'location' );
-		$department  = $request->get_param( 'department' );
+		$search       = $request->get_param( 'search' );
 		$salary_range = $request->get_param( 'salary_range' );
+		$query_params = $request->get_query_params();
 
-		$application_fields = get_option( 'ada_application_fields', array() );
+		$application_fields  = get_option( 'ada_application_fields', array() );
+		$requisition_fields  = get_option( 'ada_requisition_fields', array() );
 
 		// If job_id is provided, return single job
 		if ( $job_id > 0 ) {
@@ -216,39 +216,44 @@ class REST {
 			),
 		);
 
-		// Add filters for requisition fields
-		if ( ! empty( $location ) ) {
-			$meta_query[] = array(
-				'key'   => 'ada_location',
-				'value' => $location,
-				'compare' => 'LIKE',
-			);
+		// Dynamic filters from requisition form fields (and legacy location/department/salary_range).
+		if ( empty( $salary_range ) && ! empty( $query_params['salary_range'] ) ) {
+			$salary_range = sanitize_text_field( wp_unslash( $query_params['salary_range'] ) );
 		}
 
-		if ( ! empty( $department ) ) {
+		foreach ( $requisition_fields as $field ) {
+			$field_name = isset( $field['name'] ) ? sanitize_key( $field['name'] ) : '';
+			if ( '' === $field_name || in_array( $field_name, array( 'job_title', 'job_description', 'salary_range' ), true ) ) {
+				continue;
+			}
+
+			$filter_value = $request->get_param( $field_name );
+			if ( ( null === $filter_value || '' === $filter_value ) && isset( $query_params[ $field_name ] ) ) {
+				$filter_value = sanitize_text_field( wp_unslash( $query_params[ $field_name ] ) );
+			}
+			$filter_value = is_string( $filter_value ) ? sanitize_text_field( $filter_value ) : '';
+			if ( '' === $filter_value ) {
+				continue;
+			}
+
 			$meta_query[] = array(
-				'key'   => 'ada_department',
-				'value' => $department,
+				'key'     => 'ada_' . $field_name,
+				'value'   => $filter_value,
 				'compare' => 'LIKE',
 			);
 		}
 
 		if ( ! empty( $salary_range ) ) {
 			// Parse salary range filter (format: "min-max" or "min+")
-			// Extract min and max from the range string
 			if ( strpos( $salary_range, '+' ) !== false ) {
-				// Handle "500001+" format
 				$min = intval( str_replace( '+', '', $salary_range ) );
 				$max = PHP_INT_MAX;
 			} else {
-				// Handle "min-max" format
 				$parts = explode( '-', $salary_range );
-				$min = isset( $parts[0] ) ? intval( $parts[0] ) : 0;
-				$max = isset( $parts[1] ) ? intval( $parts[1] ) : PHP_INT_MAX;
+				$min   = isset( $parts[0] ) ? intval( $parts[0] ) : 0;
+				$max   = isset( $parts[1] ) ? intval( $parts[1] ) : PHP_INT_MAX;
 			}
 
-			// We need to filter posts where the salary_range meta value contains numbers within our range
-			// Since we can't do complex number comparisons in meta_query, we'll use a posts_where filter
 			add_filter( 'posts_where', array( $this, 'filter_salary_range_where' ), 10, 2 );
 			$this->salary_range_min = $min;
 			$this->salary_range_max = $max;
@@ -287,9 +292,6 @@ class REST {
 			$query->post_count = count( $query->posts );
 			$query->max_num_pages = ceil( $total_filtered / $per_page );
 		}
-
-		// Get requisition fields for filtering
-		$requisition_fields = get_option( 'ada_requisition_fields', array() );
 
 		$jobs = array();
 		foreach ( $query->posts as $requisition ) {
