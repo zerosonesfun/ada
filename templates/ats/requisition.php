@@ -230,60 +230,54 @@ if ( $can_approve ) {
 		<div class="ada-ats-requisition-section">
 			<h2><?php esc_html_e( 'Candidates', 'ada-theme' ); ?></h2>
 			<div id="ada-requisition-candidates-container">
-				<div class="ada-admin-filters" style="margin-bottom: 1rem;">
-					<div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
-						<div>
-							<label for="ada-candidates-search" style="display: block; margin-bottom: 0.25rem;">
-								<?php esc_html_e( 'Search:', 'ada-theme' ); ?>
-							</label>
-							<input type="text" id="ada-candidates-search" class="ada-ats-input" placeholder="<?php esc_attr_e( 'Search candidates...', 'ada-theme' ); ?>" style="min-width: 200px;">
-						</div>
-						<div>
-							<label for="ada-candidates-status-filter" style="display: block; margin-bottom: 0.25rem;">
-								<?php esc_html_e( 'Status:', 'ada-theme' ); ?>
-							</label>
-							<select id="ada-candidates-status-filter" class="ada-ats-input">
-								<option value=""><?php esc_html_e( 'All Statuses', 'ada-theme' ); ?></option>
-								<?php
-								$all_statuses = \AdaTheme\ATS\Models\Candidate::get_all_statuses();
-								foreach ( $all_statuses as $status ) :
-									$status_name = $status['name'] ?? '';
-									$status_slug = $status['slug'] ?? '';
-									$steps = $status['steps'] ?? array();
-									?>
-									<?php if ( $status_slug ) : ?>
-										<option value="<?php echo esc_attr( $status_slug ); ?>"><?php echo esc_html( $status_name ); ?></option>
-										<?php if ( ! empty( $steps ) && is_array( $steps ) ) : ?>
-											<?php foreach ( $steps as $step ) : ?>
-												<?php
-												$step_name = $step['name'] ?? '';
-												$step_slug = $step['slug'] ?? '';
-												?>
-												<?php if ( $step_slug ) : ?>
-													<option value="<?php echo esc_attr( $step_slug ); ?>">— <?php echo esc_html( $status_name ); ?>: <?php echo esc_html( $step_name ); ?></option>
-												<?php endif; ?>
-											<?php endforeach; ?>
-										<?php endif; ?>
+				<div class="ada-ats-table-filters">
+					<label for="ada-candidates-search">
+						<?php esc_html_e( 'Search:', 'ada-theme' ); ?>
+						<input type="text" id="ada-candidates-search" class="ada-ats-input" placeholder="<?php esc_attr_e( 'Search candidates...', 'ada-theme' ); ?>">
+					</label>
+					<label for="ada-candidates-status-filter">
+						<?php esc_html_e( 'Status:', 'ada-theme' ); ?>
+						<select id="ada-candidates-status-filter" class="ada-ats-input">
+							<option value=""><?php esc_html_e( 'All Statuses', 'ada-theme' ); ?></option>
+							<?php
+							$all_statuses = \AdaTheme\ATS\Models\Candidate::get_all_statuses();
+							foreach ( $all_statuses as $status ) :
+								$status_name = $status['name'] ?? '';
+								$status_slug = $status['slug'] ?? '';
+								$steps = $status['steps'] ?? array();
+								?>
+								<?php if ( $status_slug ) : ?>
+									<option value="<?php echo esc_attr( $status_slug ); ?>"><?php echo esc_html( $status_name ); ?></option>
+									<?php if ( ! empty( $steps ) && is_array( $steps ) ) : ?>
+										<?php foreach ( $steps as $step ) : ?>
+											<?php
+											$step_name = $step['name'] ?? '';
+											$step_slug = $step['slug'] ?? '';
+											?>
+											<?php if ( $step_slug ) : ?>
+												<option value="<?php echo esc_attr( $step_slug ); ?>">— <?php echo esc_html( $status_name ); ?>: <?php echo esc_html( $step_name ); ?></option>
+											<?php endif; ?>
+										<?php endforeach; ?>
 									<?php endif; ?>
-								<?php endforeach; ?>
-							</select>
-						</div>
-						<div>
-							<button type="button" id="ada-candidates-search-btn" class="ada-ats-button"><?php esc_html_e( 'Search', 'ada-theme' ); ?></button>
-							<button type="button" id="ada-candidates-clear-btn" class="ada-ats-button" style="margin-left: 0.5rem;"><?php esc_html_e( 'Clear', 'ada-theme' ); ?></button>
-						</div>
+								<?php endif; ?>
+							<?php endforeach; ?>
+						</select>
+					</label>
+					<div class="ada-ats-table-filters-actions">
+						<button type="button" id="ada-candidates-search-btn" class="ada-ats-button"><?php esc_html_e( 'Search', 'ada-theme' ); ?></button>
+						<button type="button" id="ada-candidates-clear-btn" class="ada-ats-button"><?php esc_html_e( 'Clear', 'ada-theme' ); ?></button>
 					</div>
 				</div>
 				<div id="ada-requisition-candidates-loading" class="ada-ats-loading" style="display: none;">
 					<p><?php esc_html_e( 'Loading candidates...', 'ada-theme' ); ?></p>
 				</div>
-				<div id="ada-requisition-candidates-table-wrapper" style="overflow-x: auto;">
-					<table id="ada-requisition-candidates-table" class="ada-ats-table" style="width: 100%; border-collapse: collapse;">
+				<div id="ada-requisition-candidates-table-wrapper" class="ada-ats-table-wrapper">
+					<table id="ada-requisition-candidates-table" class="ada-ats-table">
 						<thead>
 							<tr>
-								<th style="cursor: pointer;" data-sort="name"><?php esc_html_e( 'Name', 'ada-theme' ); ?> ↕</th>
-								<th style="cursor: pointer;" data-sort="status"><?php esc_html_e( 'Status', 'ada-theme' ); ?> ↕</th>
-								<th style="cursor: pointer;" data-sort="date"><?php esc_html_e( 'Date Applied', 'ada-theme' ); ?> ↕</th>
+								<th class="ada-ats-table-sortable" data-sort="name"><?php esc_html_e( 'Name', 'ada-theme' ); ?> <span class="ada-ats-sort-hint" aria-hidden="true">↕</span></th>
+								<th class="ada-ats-table-sortable" data-sort="status"><?php esc_html_e( 'Status', 'ada-theme' ); ?> <span class="ada-ats-sort-hint" aria-hidden="true">↕</span></th>
+								<th class="ada-ats-table-sortable" data-sort="date"><?php esc_html_e( 'Date Applied', 'ada-theme' ); ?> <span class="ada-ats-sort-hint" aria-hidden="true">↕</span></th>
 								<th><?php esc_html_e( 'Email', 'ada-theme' ); ?></th>
 								<th><?php esc_html_e( 'Phone', 'ada-theme' ); ?></th>
 								<th><?php esc_html_e( 'Resume', 'ada-theme' ); ?></th>
@@ -296,7 +290,7 @@ if ( $can_approve ) {
 						</tbody>
 					</table>
 				</div>
-				<div id="ada-requisition-candidates-pagination" style="margin-top: 1rem; text-align: center;">
+				<div id="ada-requisition-candidates-pagination" class="ada-ats-table-pagination">
 					<button type="button" id="ada-candidates-load-more" class="ada-ats-button" style="display: none;">
 						<?php esc_html_e( 'Load More', 'ada-theme' ); ?>
 					</button>

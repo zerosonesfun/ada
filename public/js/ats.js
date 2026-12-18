@@ -85,6 +85,12 @@
 			// Filter candidates
 			$('#ada-filter-candidates-apply').on('click', this.filterCandidates.bind(this));
 			$('#ada-filter-candidates-clear').on('click', this.clearCandidateFilters.bind(this));
+			$('#ada-filter-search, #ada-filter-tag').on('keydown', function(e) {
+				if (e.key === 'Enter' || e.keyCode === 13) {
+					e.preventDefault();
+					AdaATS.filterCandidates(e);
+				}
+			});
 			
 			// Filter requisitions
 			$('#ada-filter-requisitions-apply').on('click', this.filterRequisitions.bind(this));
@@ -315,6 +321,7 @@
 			const requisitionId = $('#ada-filter-requisition-id').val() || '';
 			// Status filter removed - status is now per-requisition
 			const search = $('#ada-filter-search').val() || '';
+			const tag = $('#ada-filter-tag').val() || '';
 			const recruiterId = $('#ada-filter-recruiter').val() || '';
 
 			$.ajax({
@@ -326,6 +333,7 @@
 					requisition_id: requisitionId,
 					status: '', // Status filter removed
 					search: search,
+					tag: tag,
 					recruiter_id: recruiterId,
 					page: page,
 				},
@@ -373,6 +381,7 @@
 			// Status filter removed
 			// $('#ada-filter-status').val('');
 			$('#ada-filter-search').val('');
+			$('#ada-filter-tag').val('');
 			$('#ada-filter-recruiter').val('');
 			this.loadCandidates(1, false);
 		},
@@ -644,8 +653,10 @@
 				$('#ada-assign-recruiter').val(candidate.assigned_recruiter);
 			}
 			
-			// Load timeline (paginated) - use requisition-specific timeline if available
-			const timeline = candidate.requisition_timeline || candidate.timeline || [];
+			// Load timeline — prefer per-requisition (merged with global server-side); avoid treating [] as truthy.
+			const timeline = (candidate.requisition_timeline && candidate.requisition_timeline.length)
+				? candidate.requisition_timeline
+				: (candidate.timeline && candidate.timeline.length ? candidate.timeline : []);
 			if (timeline.length > 0) {
 				this.renderTimeline(timeline, false);
 			} else {
@@ -830,19 +841,17 @@
 				$('#ada-requisition-select').val(selectedReqId);
 			}
 			
-			// Only auto-load oldest requisition by default if:
-			// - No requisition was previously selected in the dropdown, AND
-			// - This is the initial load (no candidate.current_requisition_id yet)
-			// - AND we haven't already loaded with a requisition (status should already be set)
-			// This prevents resetting the selection when the user has manually chosen a different req
+			// Auto-load selected requisition when this render has no per-req status/timeline yet.
+			// Capture prior selection before oldestReqId was assigned to currentSelectedRequisitionId above.
 			const wasAlreadyLoaded = candidateCurrentReqId && candidateCurrentReqId == selectedReqId;
 			const hasRequisitionStatus = candidate.requisition_status !== undefined && candidate.requisition_status !== null;
-			const isInitialLoad = !currentlySelectedReqId && !this.currentSelectedRequisitionId && !candidateCurrentReqId && !hasRequisitionStatus;
-			
-			if (isInitialLoad && oldestReqId && !wasAlreadyLoaded) {
+			const needsReqReload = selectedReqId && !hasRequisitionStatus && !wasAlreadyLoaded
+				&& !(candidate.requisition_timeline && candidate.requisition_timeline.length);
+
+			if (needsReqReload) {
 				const candidateId = $('.ada-ats-candidate-detail').data('candidate-id');
 				if (candidateId) {
-					AdaATS.loadCandidateForRequisition(candidateId, oldestReqId);
+					AdaATS.loadCandidateForRequisition(candidateId, selectedReqId);
 				}
 			}
 			
@@ -956,6 +965,8 @@
 			page = page || 1;
 			append = append || false;
 
+			const reqId = this.currentSelectedRequisitionId || $('#ada-requisition-select').val() || 0;
+
 			$.ajax({
 				url: adaATS.ajaxUrl,
 				type: 'POST',
@@ -963,6 +974,7 @@
 					action: 'ada_get_candidate_timeline',
 					nonce: adaATS.ajaxNonce,
 					candidate_id: candidateId,
+					requisition_id: reqId,
 					page: page,
 				},
 				success: function(response) {
@@ -2169,11 +2181,15 @@
 			const requisitionId = $('#ada-filter-requisition-id').val() || '';
 			const status = $('#ada-filter-status').val() || '';
 			const search = $('#ada-filter-search').val() || '';
+			const tag = $('#ada-filter-tag').val() || '';
+			const recruiterId = $('#ada-filter-recruiter').val() || '';
 
 			const url = adaATS.ajaxUrl + '?action=ada_export_candidates&nonce=' + adaATS.ajaxNonce +
 				'&requisition_id=' + encodeURIComponent(requisitionId) +
 				'&status=' + encodeURIComponent(status) +
-				'&search=' + encodeURIComponent(search);
+				'&search=' + encodeURIComponent(search) +
+				'&tag=' + encodeURIComponent(tag) +
+				'&recruiter_id=' + encodeURIComponent(recruiterId);
 
 			window.location.href = url;
 		},
@@ -2883,6 +2899,17 @@
 					
 					if (isSuccess) {
 						updateStatus('Resume uploaded.');
+
+						// Keep candidate_id so the later apply merges into this incomplete record.
+						const uploadedCandidateId = responseData.candidate_id || response.candidate_id;
+						if (uploadedCandidateId) {
+							let $hidden = $('#ada-job-apply-form input[name="candidate_id"]');
+							if ($hidden.length === 0) {
+								$('#ada-job-apply-form').prepend('<input type="hidden" name="candidate_id" value="">');
+								$hidden = $('#ada-job-apply-form input[name="candidate_id"]');
+							}
+							$hidden.val(uploadedCandidateId);
+						}
 						
 						// Get detailed extraction info
 						const extractionDetails = responseData.extraction_details || {};
@@ -3324,7 +3351,7 @@
 					}
 				} else {
 					if (!append) {
-						const errorMsg = response.data && response.data.message ? this.escapeHtml(response.data.message) : 'Unknown error';
+						const errorMsg = response.data && response.data.message ? AdaATS.escapeHtml(response.data.message) : 'Unknown error';
 						$('#ada-requisition-candidates-tbody').html('<tr><td colspan="6">Error: ' + errorMsg + '</td></tr>');
 					}
 				}
@@ -3388,7 +3415,7 @@
 		if (canUpdateStatus) {
 			const allStatuses = adaATS.statuses || [];
 			const requisitionId = this.getRequisitionId();
-			statusHtml = '<select class="ada-candidate-status-select ada-ats-input" data-candidate-id="' + candidateId + '" data-requisition-id="' + requisitionId + '" style="padding: 0.25rem;">';
+			statusHtml = '<select class="ada-candidate-status-select ada-ats-input" data-candidate-id="' + candidateId + '" data-requisition-id="' + requisitionId + '">';
 			allStatuses.forEach(function(statusObj) {
 				const statusName = statusObj.name || '';
 				const statusSlug = statusObj.slug || '';
@@ -3418,12 +3445,12 @@
 		}
 
 		return '<tr>' +
-			'<td><a href="/ats/candidate/' + candidateId + '">' + this.escapeHtml(firstName) + ' ' + this.escapeHtml(lastName) + '</a></td>' +
+			'<td class="ada-requisition-candidate-name-cell"><a href="/ats/candidate/' + candidateId + '">' + this.escapeHtml(firstName) + ' ' + this.escapeHtml(lastName) + '</a></td>' +
 			'<td class="ada-requisition-candidate-status-cell">' + statusHtml + '</td>' +
-			'<td>' + this.escapeHtml(dateApplied) + '</td>' +
-			'<td>' + this.escapeHtml(email) + '</td>' +
-			'<td>' + this.escapeHtml(phone) + '</td>' +
-			'<td>' + resumeHtml + '</td>' +
+			'<td class="ada-requisition-candidate-date-cell">' + this.escapeHtml(dateApplied) + '</td>' +
+			'<td class="ada-requisition-candidate-email-cell">' + this.escapeHtml(email) + '</td>' +
+			'<td class="ada-requisition-candidate-phone-cell">' + this.escapeHtml(phone) + '</td>' +
+			'<td class="ada-requisition-candidate-resume-cell">' + resumeHtml + '</td>' +
 			'</tr>';
 	},
 

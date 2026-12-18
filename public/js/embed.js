@@ -757,6 +757,20 @@
 						
 						if (isSuccess) {
 							updateStatus('Resume uploaded.');
+
+							// Keep candidate_id so the later apply merges into this incomplete record.
+							const uploadedCandidateId = responseData.candidate_id || response.candidate_id;
+							const formEl = uploadBtn ? uploadBtn.closest('form') : document.querySelector('.ada-application-form, form');
+							if (uploadedCandidateId && formEl) {
+								let hidden = formEl.querySelector('input[name="candidate_id"]');
+								if (!hidden) {
+									hidden = document.createElement('input');
+									hidden.type = 'hidden';
+									hidden.name = 'candidate_id';
+									formEl.prepend(hidden);
+								}
+								hidden.value = String(uploadedCandidateId);
+							}
 							
 							// Get detailed extraction info
 							const extractionDetails = responseData.extraction_details || {};

@@ -739,8 +739,14 @@ class REST {
 			}
 		}
 
-		// Add timeline event
-		\AdaTheme\ATS\Models\Candidate::add_timeline_event( $candidate_id, 'resume_uploaded', 0, __( 'Resume uploaded (incomplete application)', 'ada-theme' ) );
+		// Resume upload event (incomplete is a live status badge, not permanent timeline wording).
+		// Stored on the global timeline; get_timeline() merges it when viewing a requisition.
+		\AdaTheme\ATS\Models\Candidate::add_timeline_event(
+			$candidate_id,
+			'resume_uploaded',
+			0,
+			__( 'Resume uploaded', 'ada-theme' )
+		);
 
 		// Get application fields for response
 		$application_fields = get_option( 'ada_application_fields', array() );
@@ -1082,6 +1088,9 @@ class REST {
 		// Mark as complete application
 		update_post_meta( $candidate_id, 'ada_application_complete', true );
 		update_post_meta( $candidate_id, 'ada_application_incomplete', false );
+
+		// Soften prior "incomplete application" resume notes now that the form was finished.
+		\AdaTheme\ATS\Models\Candidate::clear_incomplete_resume_notes( $candidate_id, $requisition_id );
 		
 		// Store form session key if provided (for tracking)
 		if ( ! empty( $form_session_key ) ) {
@@ -1117,12 +1126,11 @@ class REST {
 				$requisition_id
 			);
 		} else {
-			// Set initial status (only if not already set and not updating incomplete application)
-			// Use first available status (step 1) instead of hardcoded 'review'
-			if ( ! $is_incomplete && $requisition_id ) {
-				$current_status = \AdaTheme\ATS\Models\Candidate::get_status( $candidate_id, $requisition_id );
-				// If no status is set (empty), set to first status (step 1)
-				if ( empty( $current_status ) ) {
+			// Persist per-requisition status when missing. Do not use get_status() here —
+			// it falls back to the first slug even when meta was never written.
+			if ( $requisition_id ) {
+				$stored_status = get_post_meta( $candidate_id, 'ada_status_requisition_' . $requisition_id, true );
+				if ( '' === (string) $stored_status ) {
 					$first_status = \AdaTheme\ATS\Models\Candidate::get_first_status();
 					if ( $first_status ) {
 						\AdaTheme\ATS\Models\Candidate::set_status( $candidate_id, $first_status, $requisition_id );

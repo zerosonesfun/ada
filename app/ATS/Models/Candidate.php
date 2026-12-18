@@ -33,6 +33,7 @@ class Candidate {
 		}
 
 		$meta = get_post_meta( $candidate_id );
+
 		$data = array(
 			'id'            => $candidate_id,
 			'name'          => $post->post_title,
@@ -141,26 +142,106 @@ class Candidate {
 	 * @return array Timeline events
 	 */
 	public static function get_timeline( $candidate_id, $requisition_id = null ) {
-		if ( $requisition_id ) {
-			// Get per-requisition timeline
-			$timeline = get_post_meta( $candidate_id, 'ada_timeline_requisition_' . $requisition_id, true );
-		} else {
-			// Legacy: Get global timeline (for backward compatibility)
-			$timeline = get_post_meta( $candidate_id, 'ada_timeline', true );
+		$global = get_post_meta( $candidate_id, 'ada_timeline', true );
+		if ( ! is_array( $global ) ) {
+			$global = array();
 		}
 
-		if ( ! is_array( $timeline ) ) {
-			return array();
+		if ( $requisition_id ) {
+			$per_req = get_post_meta( $candidate_id, 'ada_timeline_requisition_' . $requisition_id, true );
+			if ( ! is_array( $per_req ) ) {
+				$per_req = array();
+			}
+			// Merge global + per-requisition so resume-first uploads still show with apply events.
+			$timeline = array_merge( $global, $per_req );
+			$timeline = self::dedupe_timeline_events( $timeline );
+		} else {
+			$timeline = $global;
 		}
-		
+
 		// Sort timeline by time (newest first)
 		usort( $timeline, function( $a, $b ) {
 			$time_a = isset( $a['time'] ) ? strtotime( $a['time'] ) : 0;
 			$time_b = isset( $b['time'] ) ? strtotime( $b['time'] ) : 0;
 			return $time_b - $time_a; // Descending order (newest first)
 		} );
-		
+
 		return $timeline;
+	}
+
+	/**
+	 * Remove duplicate timeline rows (same action/time/notes).
+	 *
+	 * @param array $timeline Timeline events.
+	 * @return array
+	 */
+	private static function dedupe_timeline_events( $timeline ) {
+		$seen   = array();
+		$result = array();
+		foreach ( $timeline as $event ) {
+			if ( ! is_array( $event ) ) {
+				continue;
+			}
+			$key = md5(
+				( $event['action'] ?? '' ) . '|' .
+				( $event['time'] ?? '' ) . '|' .
+				( $event['notes'] ?? '' ) . '|' .
+				(string) ( $event['user_id'] ?? '' )
+			);
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$result[]     = $event;
+		}
+		return $result;
+	}
+
+	/**
+	 * Soften historical "incomplete application" resume notes after completion.
+	 *
+	 * @param int $candidate_id    Candidate ID.
+	 * @param int $requisition_id  Optional requisition ID.
+	 */
+	public static function clear_incomplete_resume_notes( $candidate_id, $requisition_id = 0 ) {
+		$keys = array( 'ada_timeline' );
+		if ( $requisition_id ) {
+			$keys[] = 'ada_timeline_requisition_' . absint( $requisition_id );
+		}
+
+		// Also heal any other per-requisition timelines on this candidate.
+		$all_meta = get_post_meta( $candidate_id );
+		if ( is_array( $all_meta ) ) {
+			foreach ( array_keys( $all_meta ) as $meta_key ) {
+				if ( 0 === strpos( $meta_key, 'ada_timeline_requisition_' ) && ! in_array( $meta_key, $keys, true ) ) {
+					$keys[] = $meta_key;
+				}
+			}
+		}
+
+		foreach ( $keys as $meta_key ) {
+			$timeline = get_post_meta( $candidate_id, $meta_key, true );
+			if ( ! is_array( $timeline ) || empty( $timeline ) ) {
+				continue;
+			}
+
+			$changed = false;
+			foreach ( $timeline as $index => $event ) {
+				if ( empty( $event['action'] ) || 'resume_uploaded' !== $event['action'] ) {
+					continue;
+				}
+				$notes = isset( $event['notes'] ) ? (string) $event['notes'] : '';
+				if ( '' === $notes || false === stripos( $notes, 'incomplete' ) ) {
+					continue;
+				}
+				$timeline[ $index ]['notes'] = __( 'Resume uploaded', 'ada-theme' );
+				$changed                     = true;
+			}
+
+			if ( $changed ) {
+				update_post_meta( $candidate_id, $meta_key, $timeline );
+			}
+		}
 	}
 
 	/**
@@ -173,11 +254,19 @@ class Candidate {
 	 * @param int    $requisition_id Requisition ID (optional, for per-requisition timeline)
 	 */
 	public static function add_timeline_event( $candidate_id, $action, $user_id, $notes = '', $requisition_id = null ) {
-		$timeline = self::get_timeline( $candidate_id, $requisition_id );
-		
-		$user = get_userdata( $user_id );
+		// Read the raw store for this bucket only (do not use get_timeline merge).
+		if ( $requisition_id ) {
+			$timeline = get_post_meta( $candidate_id, 'ada_timeline_requisition_' . $requisition_id, true );
+		} else {
+			$timeline = get_post_meta( $candidate_id, 'ada_timeline', true );
+		}
+		if ( ! is_array( $timeline ) ) {
+			$timeline = array();
+		}
+
+		$user      = get_userdata( $user_id );
 		$user_name = $user ? $user->display_name : __( 'System', 'ada-theme' );
-		
+
 		$timeline[] = array(
 			'action'    => sanitize_text_field( $action ),
 			'user_id'   => absint( $user_id ),
@@ -187,10 +276,8 @@ class Candidate {
 		);
 
 		if ( $requisition_id ) {
-			// Store per-requisition timeline
 			update_post_meta( $candidate_id, 'ada_timeline_requisition_' . $requisition_id, $timeline );
 		} else {
-			// Legacy: Store global timeline (for backward compatibility)
 			update_post_meta( $candidate_id, 'ada_timeline', $timeline );
 		}
 	}

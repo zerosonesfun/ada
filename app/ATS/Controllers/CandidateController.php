@@ -79,6 +79,12 @@ class CandidateController {
 			wp_send_json_error( array( 'message' => __( 'Candidate not found', 'ada-theme' ) ) );
 		}
 
+		// Heal outdated "incomplete application" resume notes for completed apps (detail view only).
+		if ( empty( $candidate['application_incomplete'] ) ) {
+			Candidate::clear_incomplete_resume_notes( $candidate_id, $requisition_id );
+			$candidate['timeline'] = Candidate::get_timeline( $candidate_id );
+		}
+
 		// If requisition_id provided, add per-requisition data
 		if ( $requisition_id ) {
 			$candidate['requisition_status'] = Candidate::get_status( $candidate_id, $requisition_id );
@@ -165,9 +171,9 @@ class CandidateController {
 		}
 
 		$requisition_id = isset( $_POST['requisition_id'] ) ? absint( $_POST['requisition_id'] ) : 0;
-		$status         = isset( $_POST['status'] ) ? sanitize_text_field( $_POST['status'] ) : '';
-		$search         = isset( $_POST['search'] ) ? sanitize_text_field( $_POST['search'] ) : '';
-		$tag            = isset( $_POST['tag'] ) ? sanitize_text_field( $_POST['tag'] ) : '';
+		$status         = isset( $_POST['status'] ) ? sanitize_text_field( wp_unslash( $_POST['status'] ) ) : '';
+		$search         = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+		$tag            = isset( $_POST['tag'] ) ? sanitize_text_field( wp_unslash( $_POST['tag'] ) ) : '';
 		$recruiter_id   = isset( $_POST['recruiter_id'] ) ? absint( $_POST['recruiter_id'] ) : 0;
 		$page           = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
 		$per_page       = 25;
@@ -182,7 +188,6 @@ class CandidateController {
 			'order'          => 'DESC',
 		);
 
-		$meta_query = array();
 		$meta_query_items = array();
 
 		// Build base meta_query items (requisition, recruiter, tag filter)
@@ -201,11 +206,10 @@ class CandidateController {
 		}
 
 		if ( $tag ) {
-			$meta_query_items[] = array(
-				'key'     => 'ada_tags',
-				'value'   => $tag,
-				'compare' => 'LIKE',
-			);
+			$tag_clause = self::exact_tag_meta_query( $tag );
+			if ( $tag_clause ) {
+				$meta_query_items[] = $tag_clause;
+			}
 		}
 
 		if ( $status ) {
@@ -218,58 +222,29 @@ class CandidateController {
 			);
 		}
 
-		// Handle search - this searches tags and parsed resume text
+		// Search: name, email, phone, tags, and parsed resume text (boolean-aware).
 		if ( $search ) {
-			// Store search term and parse boolean operators
-			$this->current_search_term = $search;
+			$this->current_search_term   = $search;
 			$this->current_search_parsed = self::parse_boolean_search_terms( $search );
-			
-			// Parse boolean operators and build advanced search for tags and parsed resume text
-			$search_meta_query = self::parse_boolean_search( $search );
-			if ( ! empty( $search_meta_query ) ) {
-				// Boolean search found - add it to meta_query_items
-				$meta_query_items[] = $search_meta_query;
-			} else {
-				// No boolean operators - simple search in tags and parsed resume text
-				$simple_search_query = array(
-					'relation' => 'OR',
-					array(
-						'key'     => 'ada_tags',
-						'value'   => $search,
-						'compare' => 'LIKE',
-					),
-					array(
-						'key'     => 'ada_parsed_resume_text',
-						'value'   => $search,
-						'compare' => 'LIKE',
-					),
-				);
-				$meta_query_items[] = $simple_search_query;
-			}
-			
-			// Use posts_where filter to extend search to include title, content, email, phone, and meta fields
-			// This respects boolean operators when present
 			add_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10, 2 );
 		}
 
-		// Build final meta_query
 		if ( ! empty( $meta_query_items ) ) {
 			if ( count( $meta_query_items ) === 1 ) {
 				$args['meta_query'] = $meta_query_items[0];
 			} else {
-				$args['meta_query'] = array(
-					'relation' => 'AND',
+				$args['meta_query'] = array_merge(
+					array( 'relation' => 'AND' ),
+					$meta_query_items
 				);
-				$args['meta_query'] = array_merge( $args['meta_query'], $meta_query_items );
 			}
 		}
 
 		$query = new \WP_Query( $args );
-		
-		// Remove the filter after query and clear search term
+
 		if ( $search ) {
 			remove_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10 );
-			$this->current_search_term = null;
+			$this->current_search_term   = null;
 			$this->current_search_parsed = null;
 		}
 		
@@ -1106,8 +1081,12 @@ class CandidateController {
 			wp_send_json_error( array( 'message' => __( 'Permission denied', 'ada-theme' ) ) );
 		}
 
-		$requisition_id = isset( $_POST['requisition_id'] ) ? absint( $_POST['requisition_id'] ) : 0;
-		$status         = isset( $_POST['status'] ) ? sanitize_text_field( $_POST['status'] ) : '';
+		// Export is triggered via GET from the browser.
+		$requisition_id = isset( $_REQUEST['requisition_id'] ) ? absint( $_REQUEST['requisition_id'] ) : 0;
+		$status         = isset( $_REQUEST['status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['status'] ) ) : '';
+		$search         = isset( $_REQUEST['search'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['search'] ) ) : '';
+		$tag            = isset( $_REQUEST['tag'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['tag'] ) ) : '';
+		$recruiter_id   = isset( $_REQUEST['recruiter_id'] ) ? absint( $_REQUEST['recruiter_id'] ) : 0;
 
 		$args = array(
 			'post_type'      => 'ada_candidate',
@@ -1115,13 +1094,38 @@ class CandidateController {
 			'post_status'    => 'publish',
 		);
 
+		$meta_query_items = array();
+
 		if ( $requisition_id ) {
-			$args['meta_query'] = array(
-				array(
-					'key'   => 'ada_requisition_id',
-					'value' => $requisition_id,
-				),
+			$meta_query_items[] = array(
+				'key'   => 'ada_requisition_id',
+				'value' => $requisition_id,
 			);
+		}
+
+		if ( $recruiter_id ) {
+			$meta_query_items[] = array(
+				'key'   => 'ada_assigned_recruiter',
+				'value' => $recruiter_id,
+			);
+		}
+
+		if ( $tag ) {
+			$tag_clause = self::exact_tag_meta_query( $tag );
+			if ( $tag_clause ) {
+				$meta_query_items[] = $tag_clause;
+			}
+		}
+
+		if ( ! empty( $meta_query_items ) ) {
+			if ( count( $meta_query_items ) === 1 ) {
+				$args['meta_query'] = $meta_query_items[0];
+			} else {
+				$args['meta_query'] = array_merge(
+					array( 'relation' => 'AND' ),
+					$meta_query_items
+				);
+			}
 		}
 
 		if ( $status ) {
@@ -1134,7 +1138,19 @@ class CandidateController {
 			);
 		}
 
+		if ( $search ) {
+			$this->current_search_term   = $search;
+			$this->current_search_parsed = self::parse_boolean_search_terms( $search );
+			add_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10, 2 );
+		}
+
 		$query = new \WP_Query( $args );
+
+		if ( $search ) {
+			remove_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10 );
+			$this->current_search_term   = null;
+			$this->current_search_parsed = null;
+		}
 		$application_fields = get_option( 'ada_application_fields', array() );
 
 		// Generate CSV
@@ -1197,15 +1213,16 @@ class CandidateController {
 			wp_send_json_error( array( 'message' => __( 'Permission denied', 'ada-theme' ) ) );
 		}
 
-		$candidate_id = absint( $_POST['candidate_id'] ?? 0 );
-		$page = absint( $_POST['page'] ?? 1 );
-		$per_page = 25;
+		$candidate_id   = absint( $_POST['candidate_id'] ?? 0 );
+		$requisition_id = absint( $_POST['requisition_id'] ?? 0 );
+		$page           = absint( $_POST['page'] ?? 1 );
+		$per_page       = 25;
 
 		if ( ! $candidate_id ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid candidate ID', 'ada-theme' ) ) );
 		}
 
-		$timeline = Candidate::get_timeline( $candidate_id );
+		$timeline = Candidate::get_timeline( $candidate_id, $requisition_id ? $requisition_id : null );
 		
 		// Sort by newest first for display
 		usort( $timeline, function( $a, $b ) {
@@ -1259,19 +1276,20 @@ class CandidateController {
 		}
 
 		$requisition_id = absint( $_POST['requisition_id'] ?? 0 );
-		$page = absint( $_POST['page'] ?? 1 );
-		$per_page = absint( $_POST['per_page'] ?? 25 );
-		$search = sanitize_text_field( $_POST['search'] ?? '' );
-		$status_filter = sanitize_text_field( $_POST['status'] ?? '' );
-		$orderby = sanitize_text_field( $_POST['orderby'] ?? 'date' );
-		$order = sanitize_text_field( $_POST['order'] ?? 'DESC' );
+		$page           = absint( $_POST['page'] ?? 1 );
+		$per_page       = absint( $_POST['per_page'] ?? 25 );
+		$search         = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+		$status_filter  = isset( $_POST['status'] ) ? sanitize_text_field( wp_unslash( $_POST['status'] ) ) : '';
+		$orderby        = isset( $_POST['orderby'] ) ? sanitize_text_field( wp_unslash( $_POST['orderby'] ) ) : 'date';
+		$order          = isset( $_POST['order'] ) ? sanitize_text_field( wp_unslash( $_POST['order'] ) ) : 'DESC';
+		$order          = ( 'ASC' === strtoupper( $order ) ) ? 'ASC' : 'DESC';
 
 		if ( ! $requisition_id ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid requisition ID', 'ada-theme' ) ) );
 		}
 
-		// Build query args
-		$meta_query = array(
+		// Candidates linked to this requisition (primary or additional).
+		$req_meta = array(
 			'relation' => 'OR',
 			array(
 				'key'   => 'ada_requisition_id',
@@ -1284,32 +1302,84 @@ class CandidateController {
 			),
 		);
 
+		$meta_query_items = array( $req_meta );
+		$status_meta_key  = 'ada_status_requisition_' . $requisition_id;
+		$first_status     = Candidate::get_first_status();
+
+		// Status is per-requisition meta, not the global taxonomy.
+		// Missing meta displays as the first status — include those when filtering by it.
+		if ( ! empty( $status_filter ) ) {
+			if ( $first_status && $status_filter === $first_status ) {
+				$meta_query_items[] = array(
+					'relation' => 'OR',
+					array(
+						'key'   => $status_meta_key,
+						'value' => $status_filter,
+					),
+					array(
+						'key'     => $status_meta_key,
+						'compare' => 'NOT EXISTS',
+					),
+				);
+			} else {
+				$meta_query_items[] = array(
+					'key'   => $status_meta_key,
+					'value' => $status_filter,
+				);
+			}
+		}
+
 		$query_args = array(
 			'post_type'      => 'ada_candidate',
 			'posts_per_page' => $per_page,
 			'paged'          => $page,
-			'meta_query'     => $meta_query,
-			'orderby'        => $orderby === 'name' ? 'title' : 'date',
 			'order'          => $order,
 		);
 
-		// Add search
-		if ( ! empty( $search ) ) {
-			$query_args['s'] = $search;
-		}
-
-		// Add status filter
-		if ( ! empty( $status_filter ) ) {
-			$query_args['tax_query'] = array(
-				array(
-					'taxonomy' => 'ada_candidate_status',
-					'field'    => 'slug',
-					'terms'    => $status_filter,
-				),
+		if ( count( $meta_query_items ) === 1 ) {
+			$query_args['meta_query'] = $req_meta;
+		} else {
+			$query_args['meta_query'] = array_merge(
+				array( 'relation' => 'AND' ),
+				$meta_query_items
 			);
 		}
 
+		$status_sort_active = false;
+		if ( 'name' === $orderby ) {
+			$query_args['orderby'] = 'title';
+		} elseif ( 'status' === $orderby ) {
+			// LEFT JOIN sort so candidates without status meta are not dropped.
+			$status_sort_active              = true;
+			$this->status_sort_requisition_id = $requisition_id;
+			$this->status_sort_order          = $order;
+			$this->status_sort_first_status   = $first_status ? $first_status : '';
+			add_filter( 'posts_clauses', array( $this, 'order_requisition_candidates_by_status' ), 10, 2 );
+			$query_args['orderby'] = 'date'; // placeholder; replaced in posts_clauses
+		} else {
+			$query_args['orderby'] = 'date';
+		}
+
+		if ( ! empty( $search ) ) {
+			$this->current_search_term   = $search;
+			$this->current_search_parsed = self::parse_boolean_search_terms( $search );
+			add_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10, 2 );
+		}
+
 		$query = new \WP_Query( $query_args );
+
+		if ( ! empty( $search ) ) {
+			remove_filter( 'posts_where', array( $this, 'extend_candidate_search_where' ), 10 );
+			$this->current_search_term   = null;
+			$this->current_search_parsed = null;
+		}
+
+		if ( $status_sort_active ) {
+			remove_filter( 'posts_clauses', array( $this, 'order_requisition_candidates_by_status' ), 10 );
+			$this->status_sort_requisition_id = null;
+			$this->status_sort_order          = null;
+			$this->status_sort_first_status   = null;
+		}
 		$candidates = array();
 
 		foreach ( $query->posts as $post ) {
@@ -1575,229 +1645,6 @@ class CandidateController {
 	}
 
 	/**
-	 * Parse boolean search query and build meta_query for tags and parsed resume text
-	 *
-	 * Supports: AND, OR, NOT, +term, -term, (term) (term)
-	 *
-	 * @param string $search Search query string
-	 * @return array Meta query array or empty array
-	 */
-	private static function parse_boolean_search( $search ) {
-		if ( empty( $search ) ) {
-			return array();
-		}
-
-		// Normalize whitespace
-		$search = trim( $search );
-		$search = preg_replace( '/\s+/', ' ', $search );
-
-		// Parse boolean operators
-		$must_include = array(); // +term or AND terms
-		$must_exclude = array(); // -term or NOT terms
-		$should_include = array(); // OR terms or plain terms
-		$or_groups = array(); // Groups of OR terms
-
-		// Simple parser for boolean operators
-		$tokens = preg_split( '/\s+/', $search );
-		$current_group = array();
-		$last_operator = null;
-
-		foreach ( $tokens as $token ) {
-			$token = trim( $token );
-			if ( empty( $token ) ) {
-				continue;
-			}
-
-			// Check for operators
-			$upper_token = strtoupper( $token );
-			
-			if ( $upper_token === 'AND' ) {
-				$last_operator = 'AND';
-				continue;
-			} elseif ( $upper_token === 'OR' ) {
-				$last_operator = 'OR';
-				// If we have terms in current group, add them as OR group
-				if ( ! empty( $current_group ) ) {
-					$or_groups[] = $current_group;
-					$current_group = array();
-				}
-				continue;
-			} elseif ( $upper_token === 'NOT' ) {
-				$last_operator = 'NOT';
-				continue;
-			}
-
-			// Check for +term or -term syntax
-			if ( strpos( $token, '+' ) === 0 ) {
-				$term = substr( $token, 1 );
-				if ( ! empty( $term ) ) {
-					$must_include[] = $term;
-				}
-				$last_operator = null;
-				continue;
-			} elseif ( strpos( $token, '-' ) === 0 ) {
-				$term = substr( $token, 1 );
-				if ( ! empty( $term ) ) {
-					$must_exclude[] = $term;
-				}
-				$last_operator = null;
-				continue;
-			}
-
-			// Handle parentheses
-			if ( strpos( $token, '(' ) !== false || strpos( $token, ')' ) !== false ) {
-				// Simple handling: treat (term term) as OR group
-				$token = trim( $token, '()' );
-				if ( ! empty( $token ) ) {
-					$current_group[] = $token;
-				}
-				continue;
-			}
-
-			// Regular term
-			if ( $last_operator === 'AND' || $last_operator === null ) {
-				// Default to AND or add to current group
-				$current_group[] = $token;
-			} elseif ( $last_operator === 'OR' ) {
-				$current_group[] = $token;
-			} elseif ( $last_operator === 'NOT' ) {
-				$must_exclude[] = $token;
-			} else {
-				$current_group[] = $token;
-			}
-			$last_operator = null;
-		}
-
-		// Add remaining current group
-		if ( ! empty( $current_group ) ) {
-			if ( count( $current_group ) > 1 ) {
-				$or_groups[] = $current_group;
-			} else {
-				$should_include = array_merge( $should_include, $current_group );
-			}
-		}
-
-		// If no boolean operators detected, treat all terms as should_include
-		if ( empty( $must_include ) && empty( $must_exclude ) && empty( $or_groups ) ) {
-			$should_include = array_merge( $should_include, $tokens );
-			$should_include = array_filter( $should_include, function( $t ) {
-				return ! empty( trim( $t ) ) && ! in_array( strtoupper( $t ), array( 'AND', 'OR', 'NOT' ), true );
-			} );
-		}
-
-		// Build meta_query
-		$meta_query_parts = array();
-
-		// Must include terms (AND logic) - search in tags OR parsed resume text
-		if ( ! empty( $must_include ) ) {
-			foreach ( $must_include as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$meta_query_parts[] = array(
-						'relation' => 'OR',
-						array(
-							'key'     => 'ada_tags',
-							'value'   => $term,
-							'compare' => 'LIKE',
-						),
-						array(
-							'key'     => 'ada_parsed_resume_text',
-							'value'   => $term,
-							'compare' => 'LIKE',
-						),
-					);
-				}
-			}
-		}
-
-		// Should include terms (OR logic - any match)
-		if ( ! empty( $should_include ) ) {
-			$should_parts = array();
-			foreach ( $should_include as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$should_parts[] = array(
-						'key'     => 'ada_tags',
-						'value'   => $term,
-						'compare' => 'LIKE',
-					);
-					$should_parts[] = array(
-						'key'     => 'ada_parsed_resume_text',
-						'value'   => $term,
-						'compare' => 'LIKE',
-					);
-				}
-			}
-			if ( ! empty( $should_parts ) ) {
-				$should_parts['relation'] = 'OR';
-				$meta_query_parts[] = $should_parts;
-			}
-		}
-
-		// OR groups
-		if ( ! empty( $or_groups ) ) {
-			foreach ( $or_groups as $group ) {
-				$group_parts = array();
-				foreach ( $group as $term ) {
-					$term = trim( $term );
-					if ( ! empty( $term ) ) {
-						$group_parts[] = array(
-							'key'     => 'ada_tags',
-							'value'   => $term,
-							'compare' => 'LIKE',
-						);
-						$group_parts[] = array(
-							'key'     => 'ada_parsed_resume_text',
-							'value'   => $term,
-							'compare' => 'LIKE',
-						);
-					}
-				}
-				if ( ! empty( $group_parts ) ) {
-					$group_parts['relation'] = 'OR';
-					$meta_query_parts[] = $group_parts;
-				}
-			}
-		}
-
-		// Must exclude terms (NOT logic)
-		if ( ! empty( $must_exclude ) ) {
-			foreach ( $must_exclude as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$meta_query_parts[] = array(
-						'relation' => 'AND',
-						array(
-							'key'     => 'ada_tags',
-							'value'   => $term,
-							'compare' => 'NOT LIKE',
-						),
-						array(
-							'key'     => 'ada_parsed_resume_text',
-							'value'   => $term,
-							'compare' => 'NOT LIKE',
-						),
-					);
-				}
-			}
-		}
-
-		// Combine all parts
-		if ( ! empty( $meta_query_parts ) ) {
-			if ( count( $meta_query_parts ) === 1 ) {
-				return $meta_query_parts[0];
-			} else {
-				$meta_query = array(
-					'relation' => 'AND',
-				);
-				return array_merge( $meta_query, $meta_query_parts );
-			}
-		}
-
-		return array();
-	}
-
-	/**
 	 * Current search term for the filter
 	 *
 	 * @var string|null
@@ -1812,242 +1659,312 @@ class CandidateController {
 	private $current_search_parsed = null;
 
 	/**
-	 * Parse boolean search terms into structured array
+	 * Requisition ID used while sorting candidates by per-req status.
 	 *
-	 * @param string $search Search query string
-	 * @return array Parsed terms with operators
+	 * @var int|null
 	 */
-	private static function parse_boolean_search_terms( $search ) {
-		if ( empty( $search ) ) {
-			return array();
+	private $status_sort_requisition_id = null;
+
+	/**
+	 * ASC/DESC for status sort.
+	 *
+	 * @var string|null
+	 */
+	private $status_sort_order = null;
+
+	/**
+	 * First status slug used as COALESCE default when meta is missing.
+	 *
+	 * @var string|null
+	 */
+	private $status_sort_first_status = null;
+
+	/**
+	 * LEFT JOIN + order by per-requisition status without dropping candidates missing meta.
+	 *
+	 * @param array     $clauses Query clauses.
+	 * @param \WP_Query $query   Query.
+	 * @return array
+	 */
+	public function order_requisition_candidates_by_status( $clauses, $query ) {
+		$post_type = $query->get( 'post_type' );
+		if ( 'ada_candidate' !== $post_type && ( ! is_array( $post_type ) || ! in_array( 'ada_candidate', $post_type, true ) ) ) {
+			return $clauses;
 		}
 
-		// Normalize whitespace
-		$search = trim( $search );
-		$search = preg_replace( '/\s+/', ' ', $search );
-
-		$must_include = array(); // +term or AND terms
-		$must_exclude = array(); // -term or NOT terms
-		$should_include = array(); // OR terms or plain terms
-		$or_groups = array(); // Groups of OR terms
-
-		// Simple parser for boolean operators
-		$tokens = preg_split( '/\s+/', $search );
-		$current_group = array();
-		$last_operator = null;
-
-		foreach ( $tokens as $token ) {
-			$token = trim( $token );
-			if ( empty( $token ) ) {
-				continue;
-			}
-
-			// Check for operators
-			$upper_token = strtoupper( $token );
-			
-			if ( $upper_token === 'AND' ) {
-				$last_operator = 'AND';
-				continue;
-			} elseif ( $upper_token === 'OR' ) {
-				$last_operator = 'OR';
-				if ( ! empty( $current_group ) ) {
-					$or_groups[] = $current_group;
-					$current_group = array();
-				}
-				continue;
-			} elseif ( $upper_token === 'NOT' ) {
-				$last_operator = 'NOT';
-				continue;
-			}
-
-			// Check for +term or -term syntax
-			if ( strpos( $token, '+' ) === 0 ) {
-				$term = substr( $token, 1 );
-				if ( ! empty( $term ) ) {
-					$must_include[] = $term;
-				}
-				$last_operator = null;
-				continue;
-			} elseif ( strpos( $token, '-' ) === 0 ) {
-				$term = substr( $token, 1 );
-				if ( ! empty( $term ) ) {
-					$must_exclude[] = $term;
-				}
-				$last_operator = null;
-				continue;
-			}
-
-			// Handle parentheses
-			if ( strpos( $token, '(' ) !== false || strpos( $token, ')' ) !== false ) {
-				$token = trim( $token, '()' );
-				if ( ! empty( $token ) ) {
-					$current_group[] = $token;
-				}
-				continue;
-			}
-
-			// Regular term
-			if ( $last_operator === 'AND' || $last_operator === null ) {
-				$current_group[] = $token;
-			} elseif ( $last_operator === 'OR' ) {
-				$current_group[] = $token;
-			} elseif ( $last_operator === 'NOT' ) {
-				$must_exclude[] = $token;
-			} else {
-				$current_group[] = $token;
-			}
-			$last_operator = null;
+		if ( empty( $this->status_sort_requisition_id ) ) {
+			return $clauses;
 		}
 
-		// Add remaining current group
-		if ( ! empty( $current_group ) ) {
-			if ( count( $current_group ) > 1 ) {
-				$or_groups[] = $current_group;
-			} else {
-				$should_include = array_merge( $should_include, $current_group );
-			}
-		}
+		global $wpdb;
 
-		// If no boolean operators detected, treat all terms as should_include
-		if ( empty( $must_include ) && empty( $must_exclude ) && empty( $or_groups ) ) {
-			$should_include = array_filter( $tokens, function( $t ) {
-				return ! empty( trim( $t ) ) && ! in_array( strtoupper( $t ), array( 'AND', 'OR', 'NOT' ), true );
-			} );
+		$alias    = 'ada_req_status_sort';
+		$meta_key = 'ada_status_requisition_' . absint( $this->status_sort_requisition_id );
+		$dir      = ( 'ASC' === strtoupper( (string) $this->status_sort_order ) ) ? 'ASC' : 'DESC';
+		$fallback = (string) $this->status_sort_first_status;
+
+		$clauses['join'] .= $wpdb->prepare(
+			" LEFT JOIN {$wpdb->postmeta} {$alias} ON ({$wpdb->posts}.ID = {$alias}.post_id AND {$alias}.meta_key = %s) ",
+			$meta_key
+		);
+
+		$clauses['orderby'] = $wpdb->prepare(
+			"COALESCE(NULLIF({$alias}.meta_value, ''), %s) {$dir}, {$wpdb->posts}.post_date DESC",
+			$fallback
+		);
+
+		return $clauses;
+	}
+
+	/**
+	 * Meta query that matches an exact tag in serialized or plain ada_tags storage.
+	 *
+	 * @param string $tag Tag value.
+	 * @return array|null
+	 */
+	private static function exact_tag_meta_query( $tag ) {
+		$tag = trim( (string) $tag );
+		if ( '' === $tag ) {
+			return null;
 		}
 
 		return array(
-			'must_include' => $must_include,
-			'must_exclude' => $must_exclude,
-			'should_include' => $should_include,
-			'or_groups' => $or_groups,
+			'relation' => 'OR',
+			array(
+				'key'     => 'ada_tags',
+				// Serialized string tags look like s:N:"tag"; quotes prevent substring hits (java ⊂ javascript).
+				'value'   => '"' . $tag . '"',
+				'compare' => 'LIKE',
+			),
+			array(
+				'key'     => 'ada_tags',
+				'value'   => $tag,
+				'compare' => '=',
+			),
 		);
 	}
 
 	/**
-	 * Extend WordPress search to include title, content, email, phone, tags, and parsed resume text
-	 * Respects boolean operators when present
+	 * Parse boolean candidate search into OR branches + excludes.
 	 *
-	 * @param string $where WHERE clause
-	 * @param WP_Query $query Query object
-	 * @return string Modified WHERE clause
+	 * Supports: quoted phrases, AND (default), OR, NOT, +term, -term.
+	 * Each term matches name, email, phone, tags, or parsed resume text.
+	 *
+	 * @param string $search Search query string.
+	 * @return array{branches: array<int, array<int, string>>, exclude: array<int, string>}
+	 */
+	private static function parse_boolean_search_terms( $search ) {
+		$empty = array(
+			'branches' => array(),
+			'exclude'  => array(),
+		);
+
+		if ( empty( $search ) ) {
+			return $empty;
+		}
+
+		$search = trim( preg_replace( '/\s+/', ' ', $search ) );
+
+		// Pull quoted phrases into placeholders so spaces stay intact.
+		$phrases = array();
+		$search  = preg_replace_callback(
+			'/"([^"]+)"/',
+			function( $m ) use ( &$phrases ) {
+				$key             = '__PHRASE_' . count( $phrases ) . '__';
+				$phrases[ $key ] = trim( $m[1] );
+				return $key;
+			},
+			$search
+		);
+
+		$tokens = preg_split( '/\s+/', $search );
+		if ( ! is_array( $tokens ) ) {
+			return $empty;
+		}
+
+		$resolve = function( $token ) use ( $phrases ) {
+			$token = trim( (string) $token );
+			if ( isset( $phrases[ $token ] ) ) {
+				return $phrases[ $token ];
+			}
+			return $token;
+		};
+
+		$branches       = array();
+		$current_branch = array();
+		$exclude        = array();
+		$pending_not    = false;
+
+		foreach ( $tokens as $raw_token ) {
+			$raw_token = trim( (string) $raw_token );
+			if ( '' === $raw_token ) {
+				continue;
+			}
+
+			$upper = strtoupper( $raw_token );
+
+			if ( 'AND' === $upper ) {
+				$pending_not = false;
+				continue;
+			}
+
+			if ( 'OR' === $upper ) {
+				if ( ! empty( $current_branch ) ) {
+					$branches[]     = $current_branch;
+					$current_branch = array();
+				}
+				$pending_not = false;
+				continue;
+			}
+
+			if ( 'NOT' === $upper ) {
+				$pending_not = true;
+				continue;
+			}
+
+			$is_exclude = $pending_not;
+			$pending_not = false;
+
+			// Strip +/- before resolving phrase placeholders (supports +"machine learning").
+			if ( 0 === strpos( $raw_token, '+' ) && strlen( $raw_token ) > 1 ) {
+				$raw_token  = substr( $raw_token, 1 );
+				$is_exclude = false;
+			} elseif ( 0 === strpos( $raw_token, '-' ) && strlen( $raw_token ) > 1 ) {
+				$raw_token  = substr( $raw_token, 1 );
+				$is_exclude = true;
+			}
+
+			$token = $resolve( $raw_token );
+			if ( '' === $token ) {
+				continue;
+			}
+
+			if ( $is_exclude ) {
+				$exclude[] = $token;
+			} else {
+				$current_branch[] = $token;
+			}
+		}
+
+		if ( ! empty( $current_branch ) ) {
+			$branches[] = $current_branch;
+		}
+
+		// No include terms but excludes only — still valid (filter everyone lacking those terms).
+		if ( empty( $branches ) && empty( $exclude ) ) {
+			return $empty;
+		}
+
+		return array(
+			'branches' => $branches,
+			'exclude'  => array_values( array_unique( $exclude ) ),
+		);
+	}
+
+	/**
+	 * SQL fragment: term appears in name / email / phone / tags / parsed resume.
+	 *
+	 * Tags use quoted/exact matching so short tokens do not hit PHP serialization noise.
+	 *
+	 * @param string $term   Search term.
+	 * @param bool   $negate When true, require term absent from all those fields.
+	 * @return string
+	 */
+	private function sql_candidate_term_clause( $term, $negate = false ) {
+		global $wpdb;
+
+		$term = trim( (string) $term );
+		if ( '' === $term ) {
+			return $negate ? '1=1' : '1=0';
+		}
+
+		$loose_pattern = '%' . $wpdb->esc_like( $term ) . '%';
+		$tag_pattern   = '%"' . $wpdb->esc_like( $term ) . '"%';
+		$clause        = $wpdb->prepare(
+			"(
+				{$wpdb->posts}.post_title LIKE %s
+				OR EXISTS (
+					SELECT 1 FROM {$wpdb->postmeta} pm
+					WHERE pm.post_id = {$wpdb->posts}.ID
+					AND (
+						(
+							pm.meta_key IN ('ada_email','ada_phone','ada_parsed_resume_text')
+							AND pm.meta_value LIKE %s
+						)
+						OR (
+							pm.meta_key = 'ada_tags'
+							AND (pm.meta_value LIKE %s OR pm.meta_value = %s)
+						)
+					)
+				)
+			)",
+			$loose_pattern,
+			$loose_pattern,
+			$tag_pattern,
+			$term
+		);
+
+		return $negate ? '(NOT ' . $clause . ')' : $clause;
+	}
+
+	/**
+	 * Extend candidate list queries with boolean search across identity + tags + resume text.
+	 *
+	 * @param string    $where WHERE clause.
+	 * @param \WP_Query $query Query object.
+	 * @return string
 	 */
 	public function extend_candidate_search_where( $where, $query ) {
-		global $wpdb;
-		
-		// Check if this is a candidate query
 		$post_type = $query->get( 'post_type' );
 		if ( 'ada_candidate' !== $post_type && ( ! is_array( $post_type ) || ! in_array( 'ada_candidate', $post_type, true ) ) ) {
 			return $where;
 		}
 
-		// Get parsed search terms
 		$parsed = $this->current_search_parsed;
-		if ( empty( $parsed ) ) {
-			// Fallback to simple search
+		if ( empty( $parsed ) || ( empty( $parsed['branches'] ) && empty( $parsed['exclude'] ) ) ) {
+			// Fallback: whole string as one phrase across all searchable fields.
 			$search_term = $this->current_search_term;
 			if ( empty( $search_term ) ) {
 				return $where;
 			}
-			$escaped_search = $wpdb->esc_like( $search_term );
-			$search_pattern = '%' . $escaped_search . '%';
-			
-			$where .= $wpdb->prepare( 
-				" OR (
-					{$wpdb->posts}.post_title LIKE %s 
-					OR {$wpdb->posts}.post_content LIKE %s
-					OR EXISTS (
-						SELECT 1 FROM {$wpdb->postmeta} 
-						WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID 
-						AND (
-							({$wpdb->postmeta}.meta_key = 'ada_email' AND {$wpdb->postmeta}.meta_value LIKE %s)
-							OR ({$wpdb->postmeta}.meta_key = 'ada_phone' AND {$wpdb->postmeta}.meta_value LIKE %s)
-						)
-					)
-				)",
-				$search_pattern,
-				$search_pattern,
-				$search_pattern,
-				$search_pattern
-			);
+			$where .= ' AND ' . $this->sql_candidate_term_clause( $search_term );
 			return $where;
 		}
 
-		// Build boolean search conditions for title, content, email, phone
-		$conditions = array();
+		$parts = array();
 
-		// Must include terms (AND logic)
-		if ( ! empty( $parsed['must_include'] ) ) {
-			foreach ( $parsed['must_include'] as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$escaped = $wpdb->esc_like( $term );
-					$pattern = '%' . $escaped . '%';
-					$conditions[] = $wpdb->prepare(
-						"({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (({$wpdb->postmeta}.meta_key = 'ada_email' AND {$wpdb->postmeta}.meta_value LIKE %s) OR ({$wpdb->postmeta}.meta_key = 'ada_phone' AND {$wpdb->postmeta}.meta_value LIKE %s))))",
-						$pattern, $pattern, $pattern, $pattern
-					);
-				}
-			}
-		}
-
-		// Should include terms (OR logic)
-		if ( ! empty( $parsed['should_include'] ) ) {
-			$should_conditions = array();
-			foreach ( $parsed['should_include'] as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$escaped = $wpdb->esc_like( $term );
-					$pattern = '%' . $escaped . '%';
-					$should_conditions[] = $wpdb->prepare(
-						"({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (({$wpdb->postmeta}.meta_key = 'ada_email' AND {$wpdb->postmeta}.meta_value LIKE %s) OR ({$wpdb->postmeta}.meta_key = 'ada_phone' AND {$wpdb->postmeta}.meta_value LIKE %s))))",
-						$pattern, $pattern, $pattern, $pattern
-					);
-				}
-			}
-			if ( ! empty( $should_conditions ) ) {
-				$conditions[] = '(' . implode( ' OR ', $should_conditions ) . ')';
-			}
-		}
-
-		// OR groups
-		if ( ! empty( $parsed['or_groups'] ) ) {
-			foreach ( $parsed['or_groups'] as $group ) {
-				$group_conditions = array();
-				foreach ( $group as $term ) {
-					$term = trim( $term );
-					if ( ! empty( $term ) ) {
-						$escaped = $wpdb->esc_like( $term );
-						$pattern = '%' . $escaped . '%';
-						$group_conditions[] = $wpdb->prepare(
-							"({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (({$wpdb->postmeta}.meta_key = 'ada_email' AND {$wpdb->postmeta}.meta_value LIKE %s) OR ({$wpdb->postmeta}.meta_key = 'ada_phone' AND {$wpdb->postmeta}.meta_value LIKE %s))))",
-							$pattern, $pattern, $pattern, $pattern
-						);
+		if ( ! empty( $parsed['branches'] ) ) {
+			$branch_sql = array();
+			foreach ( $parsed['branches'] as $branch ) {
+				$term_sql = array();
+				foreach ( (array) $branch as $term ) {
+					$term = trim( (string) $term );
+					if ( '' === $term ) {
+						continue;
 					}
+					$term_sql[] = $this->sql_candidate_term_clause( $term );
 				}
-				if ( ! empty( $group_conditions ) ) {
-					$conditions[] = '(' . implode( ' OR ', $group_conditions ) . ')';
+				if ( ! empty( $term_sql ) ) {
+					$branch_sql[] = '(' . implode( ' AND ', $term_sql ) . ')';
 				}
+			}
+			if ( ! empty( $branch_sql ) ) {
+				$parts[] = '(' . implode( ' OR ', $branch_sql ) . ')';
 			}
 		}
 
-		// Must exclude terms (NOT logic)
-		if ( ! empty( $parsed['must_exclude'] ) ) {
-			foreach ( $parsed['must_exclude'] as $term ) {
-				$term = trim( $term );
-				if ( ! empty( $term ) ) {
-					$escaped = $wpdb->esc_like( $term );
-					$pattern = '%' . $escaped . '%';
-					$conditions[] = $wpdb->prepare(
-						"NOT ({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (({$wpdb->postmeta}.meta_key = 'ada_email' AND {$wpdb->postmeta}.meta_value LIKE %s) OR ({$wpdb->postmeta}.meta_key = 'ada_phone' AND {$wpdb->postmeta}.meta_value LIKE %s))))",
-						$pattern, $pattern, $pattern, $pattern
-					);
+		if ( ! empty( $parsed['exclude'] ) ) {
+			foreach ( $parsed['exclude'] as $term ) {
+				$term = trim( (string) $term );
+				if ( '' === $term ) {
+					continue;
 				}
+				$parts[] = $this->sql_candidate_term_clause( $term, true );
 			}
 		}
 
-		// Combine all conditions with AND
-		if ( ! empty( $conditions ) ) {
-			$where .= ' OR (' . implode( ' AND ', $conditions ) . ')';
+		if ( ! empty( $parts ) ) {
+			$where .= ' AND (' . implode( ' AND ', $parts ) . ')';
 		}
 
 		return $where;

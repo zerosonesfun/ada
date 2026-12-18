@@ -762,16 +762,17 @@ button.ada-ats-logout {
 
 .ada-ats-candidate-item,
 .ada-ats-requisition-item {
-	background: rgba(0, 255, 0, 0.05);
-	border: 2px solid var(--ada-retro-border);
-	padding: 1.5rem;
-	transition: all 0.2s;
+	background: rgba(0, 255, 0, 0.04);
+	border: 1px solid rgba(0, 255, 0, 0.45);
+	padding: 1.25rem 1.5rem;
+	transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ada-ats-candidate-item:hover,
 .ada-ats-requisition-item:hover {
-	background: rgba(0, 255, 0, 0.1);
-	border-color: var(--ada-retro-accent);
+	background: rgba(0, 255, 0, 0.09);
+	border-color: var(--ada-retro-border);
+	box-shadow: 0 0 10px rgba(0, 255, 0, 0.12);
 }
 
 .ada-ats-candidate-item a,
@@ -832,6 +833,18 @@ button.ada-ats-logout {
 	margin-top: 0;
 	align-self: flex-end;
 	white-space: nowrap;
+}
+
+.ada-ats-filters .ada-filter-search-label {
+	flex: 2 1 280px;
+	min-width: 260px;
+}
+
+.ada-ats-filters .ada-filter-search-hint {
+	font-weight: normal;
+	font-size: 0.8rem;
+	opacity: 0.75;
+	line-height: 1.3;
 }
 
 /* Loading */
@@ -1210,12 +1223,6 @@ button.ada-ats-logout {
 	padding: 1rem;
 	margin-bottom: 1.5rem;
 	color: var(--ada-retro-text);
-}
-	margin: 1.5rem 0;
-	padding: 1.5rem;
-	background: rgba(0, 255, 0, 0.05);
-	border: 1px solid var(--ada-retro-border);
-	line-height: 1.6;
 }
 
 .ada-ats-job-apply {
@@ -1597,9 +1604,154 @@ button.ada-ats-logout {
 	border: 1px solid var(--ada-retro-border);
 }
 
-/* Requisition Candidate Status Cell */
+/* ATS data tables (requisition candidates, etc.) */
+.ada-ats-table-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 1rem;
+	margin-bottom: 1.25rem;
+}
+
+.ada-ats-table-filters label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	font-weight: bold;
+	min-width: 180px;
+	flex: 1 1 180px;
+	color: var(--ada-retro-text);
+}
+
+.ada-ats-table-filters .ada-ats-input {
+	width: 100%;
+	min-width: 0;
+}
+
+.ada-ats-table-filters-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.ada-ats-table-wrapper {
+	overflow-x: auto;
+	border: 2px solid var(--ada-retro-border);
+	background: var(--ada-retro-bg);
+	box-shadow: 0 0 12px var(--ada-retro-shadow);
+}
+
+.ada-ats-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: auto;
+	margin: 0;
+}
+
+.ada-ats-table thead th {
+	background: var(--ada-retro-bg-secondary);
+	color: var(--ada-retro-accent);
+	font-weight: 700;
+	text-align: left;
+	padding: 0.85rem 1.1rem;
+	border-bottom: 2px solid var(--ada-retro-border);
+	border-right: 1px solid rgba(0, 255, 0, 0.35);
+	white-space: nowrap;
+	vertical-align: middle;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	font-size: 0.9rem;
+}
+
+.ada-ats-table thead th:last-child {
+	border-right: none;
+}
+
+.ada-ats-table .ada-ats-table-sortable {
+	cursor: pointer;
+	user-select: none;
+}
+
+.ada-ats-table .ada-ats-table-sortable:hover {
+	background: rgba(0, 255, 0, 0.08);
+	color: var(--ada-retro-text);
+}
+
+.ada-ats-table .ada-ats-sort-hint {
+	opacity: 0.55;
+	font-weight: normal;
+	margin-left: 0.25rem;
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.ada-ats-table tbody td {
+	padding: 0.85rem 1.1rem;
+	border-bottom: 1px solid rgba(0, 255, 0, 0.25);
+	border-right: 1px solid rgba(0, 255, 0, 0.18);
+	vertical-align: middle;
+	color: var(--ada-retro-text);
+}
+
+.ada-ats-table tbody td:last-child {
+	border-right: none;
+}
+
+.ada-ats-table tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.ada-ats-table tbody tr:nth-child(even) {
+	background: rgba(0, 255, 0, 0.04);
+}
+
+.ada-ats-table tbody tr:hover {
+	background: rgba(0, 255, 0, 0.09);
+}
+
+.ada-ats-table tbody td[colspan] {
+	text-align: center;
+	padding: 1.5rem 1rem;
+	opacity: 0.8;
+}
+
 .ada-requisition-candidate-status-cell {
-	margin-right: 5px;
+	min-width: 12rem;
+	max-width: 18rem;
+}
+
+.ada-requisition-candidate-status-cell .ada-candidate-status-select,
+.ada-requisition-candidate-status-cell .ada-ats-input {
+	width: 100%;
+	min-width: 11rem;
+	margin: 0;
+	box-sizing: border-box;
+}
+
+.ada-requisition-candidate-date-cell {
+	white-space: nowrap;
+	min-width: 9.5rem;
+}
+
+.ada-requisition-candidate-name-cell {
+	min-width: 8rem;
+	font-weight: 700;
+}
+
+.ada-requisition-candidate-email-cell {
+	word-break: break-word;
+	min-width: 10rem;
+}
+
+.ada-requisition-candidate-phone-cell,
+.ada-requisition-candidate-resume-cell {
+	white-space: nowrap;
+}
+
+.ada-ats-table-pagination {
+	margin-top: 1.25rem;
+	text-align: center;
 }
 
 /* Email Candidate Modal */

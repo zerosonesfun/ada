@@ -77,9 +77,15 @@ $all_statuses = \AdaTheme\ATS\Models\Candidate::get_all_statuses();
 	<?php endif; ?>
 	
 	<div class="ada-ats-filters">
-		<label for="ada-filter-search">
+		<label for="ada-filter-search" class="ada-filter-search-label">
 			<?php esc_html_e( 'Search:', 'ada-theme' ); ?>
-			<input type="text" id="ada-filter-search" name="search" placeholder="<?php esc_attr_e( 'Name, email, phone...', 'ada-theme' ); ?>">
+			<input type="text" id="ada-filter-search" name="search" placeholder="<?php esc_attr_e( 'Name, email, tags, resume keywords…', 'ada-theme' ); ?>" autocomplete="off">
+			<span class="ada-filter-search-hint"><?php esc_html_e( 'Boolean: AND (default), OR, NOT, +must, -exclude, "exact phrase"', 'ada-theme' ); ?></span>
+		</label>
+
+		<label for="ada-filter-tag">
+			<?php esc_html_e( 'Tag:', 'ada-theme' ); ?>
+			<input type="text" id="ada-filter-tag" name="tag" placeholder="<?php esc_attr_e( 'Exact tag filter', 'ada-theme' ); ?>" autocomplete="off">
 		</label>
 		
 		<label for="ada-filter-requisition-id">
