@@ -1,5 +1,7 @@
 # Ada Theme - WordPress ATS (Applicant Tracking System)
 
+![Ada candidates screen](docs/candidates.jpg)
+
 **For support, visit:** [wilcosky.com/contact](https://wilcosky.com/contact)
 
 A comprehensive Applicant Tracking System built as a WordPress theme, featuring resume parsing, candidate management, requisition workflows, gamification, and embeddable job listings.
