@@ -101,7 +101,7 @@
 		toggle.setAttribute('aria-label', 'Open menu');
 		toggle.setAttribute('aria-expanded', 'false');
 		toggle.setAttribute('aria-controls', 'ada-mobile-nav-drawer');
-		toggle.innerHTML = '☰';
+		toggle.innerHTML = '<span class="menu-toggle-bars" aria-hidden="true"></span>';
 		nav.appendChild(toggle);
 
 		overlay = document.createElement('div');
