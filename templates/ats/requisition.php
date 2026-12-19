@@ -186,7 +186,7 @@ if ( $can_approve ) {
 				<div class="ada-ats-status-update">
 					<label for="ada-requisition-status-select" style="display: flex; flex-direction: column; gap: 0.5rem;">
 						<strong><?php esc_html_e( 'Status:', 'ada-theme' ); ?></strong>
-						<select id="ada-requisition-status-select" name="status" style="background: var(--ada-surface); color: var(--ada-text); border: 1px solid var(--ada-border); padding: 0.75rem; font-family: inherit; font-size: 1rem; max-width: 300px; box-sizing: border-box;">
+						<select id="ada-requisition-status-select" name="status">
 							<option value="pending" <?php selected( $status, 'pending' ); ?>><?php esc_html_e( 'Pending', 'ada-theme' ); ?></option>
 							<option value="approved" <?php selected( $status, 'approved' ); ?>><?php esc_html_e( 'Approved', 'ada-theme' ); ?></option>
 							<option value="approved_unposted" <?php selected( $status, 'approved_unposted' ); ?>><?php esc_html_e( 'Approved - Unposted', 'ada-theme' ); ?></option>

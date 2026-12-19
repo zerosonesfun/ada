@@ -1209,6 +1209,7 @@ button.ada-ats-logout {
 .ada-ats-job-item h3 {
 	margin: 0 0 1rem 0;
 	color: var(--ada-retro-accent);
+	min-width: 0;
 }
 
 .ada-ats-job-item h3 a {
@@ -1218,6 +1219,34 @@ button.ada-ats-logout {
 
 .ada-ats-job-item h3 a:hover {
 	color: var(--ada-retro-text);
+}
+
+.ada-ats-job-item {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"title action"
+		"body action";
+	column-gap: 2rem;
+	align-items: start;
+}
+
+.ada-ats-job-item h3 {
+	grid-area: title;
+}
+
+.ada-ats-job-item-body {
+	grid-area: body;
+	min-width: 0;
+}
+
+.ada-ats-job-item-action {
+	grid-area: action;
+}
+
+.ada-ats-job-item-action .ada-ats-button {
+	display: inline-block;
+	text-decoration: none;
 }
 
 .ada-ats-job-detail-public {
@@ -1391,9 +1420,15 @@ button.ada-ats-logout {
 		gap: 0.75rem;
 	}
 	
-	.ada-ats-top-nav ul {
-		flex-direction: column;
-		gap: 0.5rem;
+	.ada-ats-top-nav {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		margin-left: auto;
+	}
+
+	.ada-ats-top-nav:has(.menu-toggle) > ul:not(.ada-mobile-drawer-nav) {
+		display: none;
 	}
 	
 	.ada-ats-main {
@@ -1429,6 +1464,30 @@ button.ada-ats-logout {
 		width: 100%;
 	}
 	
+	.ada-ats-job-item {
+		display: block;
+	}
+
+	.ada-ats-job-item-action {
+		float: right;
+		margin: 0 0 0.65rem 0.75rem;
+		max-width: 7.25rem;
+	}
+
+	.ada-ats-job-item-action .ada-ats-button {
+		white-space: normal;
+		text-align: center;
+		line-height: 1.25;
+		font-size: 0.875rem;
+		padding: 0.55rem 0.6rem;
+	}
+
+	.ada-ats-job-item::after {
+		content: "";
+		display: block;
+		clear: both;
+	}
+
 	.ada-ats-content {
 		padding: 1rem;
 	}
@@ -2014,4 +2073,56 @@ textarea.ada-ats-input:focus {
 .ada-alert-candidate-link:focus {
 	outline: 2px solid var(--ada-primary);
 	outline-offset: 2px;
+}
+
+/* Public jobs/login mobile drawer links (plain text, not desktop buttons) */
+.ada-mobile-drawer-nav a,
+.ada-mobile-drawer-nav a.ada-ats-logout {
+	display: block;
+	padding: 0.9rem 0.15rem;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	color: var(--ada-retro-text);
+	font-weight: 700;
+	font-size: 1.05rem;
+	text-transform: none;
+	white-space: normal;
+}
+
+.ada-mobile-drawer-nav a:hover,
+.ada-mobile-drawer-nav a:focus,
+.ada-mobile-drawer-nav a.ada-ats-logout:hover,
+.ada-mobile-drawer-nav a.ada-ats-logout:focus {
+	background: color-mix(in srgb, var(--ada-primary) 6%, transparent);
+	color: var(--ada-retro-text);
+	outline: 2px solid var(--ada-primary);
+	outline-offset: 2px;
+}
+
+select:not([multiple]):not([size]),
+select[size="1"] {
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	appearance: none;
+	padding-right: 2.5rem;
+	background-image:
+		linear-gradient(45deg, transparent 50%, currentColor 50%),
+		linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position:
+		calc(100% - 1.2rem) calc(50% + 0.1rem),
+		calc(100% - 0.85rem) calc(50% + 0.1rem);
+	background-size: 0.4rem 0.4rem, 0.4rem 0.4rem;
+	background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+	select:not([multiple]):not([size]),
+	select[size="1"] {
+		-webkit-appearance: menulist;
+		-moz-appearance: menulist;
+		appearance: auto;
+		padding-right: 0.75rem;
+		background-image: none;
+	}
 }

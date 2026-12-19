@@ -2690,6 +2690,27 @@
 			});
 		},
 
+		buildPublicJobItem: function(job) {
+			const date = new Date(job.date);
+			const formattedDate = date.toLocaleDateString();
+			const jobUrl = '/ats/job/' + encodeURIComponent(job.id);
+			return `
+				<div class="ada-ats-job-item">
+					<h3><a href="${jobUrl}">${this.escapeHtml(job.title)}</a></h3>
+					<div class="ada-ats-job-item-action">
+						<a href="${jobUrl}" class="ada-ats-button">View Details & Apply</a>
+					</div>
+					<div class="ada-ats-job-item-body">
+						${job.location ? '<p><strong>Location:</strong> ' + this.escapeHtml(job.location) + '</p>' : ''}
+						${job.department ? '<p><strong>Department:</strong> ' + this.escapeHtml(job.department) + '</p>' : ''}
+						${job.salary_range ? '<p><strong>Salary Range:</strong> ' + this.escapeHtml(job.salary_range) + '</p>' : ''}
+						${job.description_excerpt ? '<p>' + this.escapeHtml(job.description_excerpt) + '</p>' : ''}
+						<p><small>Posted: ${formattedDate}</small></p>
+					</div>
+				</div>
+			`;
+		},
+
 		renderPublicJobs: function(jobs) {
 			if (!jobs || jobs.length === 0) {
 				$('#ada-jobs-list').html('<p>No jobs found</p>');
@@ -2699,23 +2720,7 @@
 
 			let html = '';
 			jobs.forEach(function(job) {
-				const date = new Date(job.date);
-				const formattedDate = date.toLocaleDateString();
-				html += `
-					<div class="ada-ats-job-item" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem;">
-						<div style="flex: 1;">
-							<h3><a href="/ats/job/${job.id}">${this.escapeHtml(job.title)}</a></h3>
-							${job.location ? '<p><strong>Location:</strong> ' + this.escapeHtml(job.location) + '</p>' : ''}
-							${job.department ? '<p><strong>Department:</strong> ' + this.escapeHtml(job.department) + '</p>' : ''}
-							${job.salary_range ? '<p><strong>Salary Range:</strong> ' + this.escapeHtml(job.salary_range) + '</p>' : ''}
-							${job.description_excerpt ? '<p>' + this.escapeHtml(job.description_excerpt) + '</p>' : ''}
-							<p><small>Posted: ${formattedDate}</small></p>
-						</div>
-						<div style="flex-shrink: 0;">
-							<a href="/ats/job/${job.id}" class="ada-ats-button">View Details & Apply</a>
-						</div>
-					</div>
-				`;
+				html += this.buildPublicJobItem(job);
 			}.bind(this));
 
 			$('#ada-jobs-list').html(html);
@@ -2728,23 +2733,7 @@
 
 			let html = '';
 			jobs.forEach(function(job) {
-				const date = new Date(job.date);
-				const formattedDate = date.toLocaleDateString();
-				html += `
-					<div class="ada-ats-job-item" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem;">
-						<div style="flex: 1;">
-							<h3><a href="/ats/job/${job.id}">${this.escapeHtml(job.title)}</a></h3>
-							${job.location ? '<p><strong>Location:</strong> ' + this.escapeHtml(job.location) + '</p>' : ''}
-							${job.department ? '<p><strong>Department:</strong> ' + this.escapeHtml(job.department) + '</p>' : ''}
-							${job.salary_range ? '<p><strong>Salary Range:</strong> ' + this.escapeHtml(job.salary_range) + '</p>' : ''}
-							${job.description_excerpt ? '<p>' + this.escapeHtml(job.description_excerpt) + '</p>' : ''}
-							<p><small>Posted: ${formattedDate}</small></p>
-						</div>
-						<div style="flex-shrink: 0;">
-							<a href="/ats/job/${job.id}" class="ada-ats-button">View Details & Apply</a>
-						</div>
-					</div>
-				`;
+				html += this.buildPublicJobItem(job);
 			}.bind(this));
 
 			$('#ada-jobs-list').append(html);

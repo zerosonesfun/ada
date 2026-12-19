@@ -193,6 +193,41 @@
 	min-width: 150px;
 }
 
+.ada-job-embed select:not([multiple]):not([size]),
+.ada-job-embed select[size="1"],
+.ada-job-form select:not([multiple]):not([size]),
+.ada-job-form select[size="1"],
+.ada-job-filter-select:not([multiple]):not([size]),
+.ada-job-filter-select[size="1"] {
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	appearance: none;
+	padding-right: 2.5rem;
+	background-image:
+		linear-gradient(45deg, transparent 50%, currentColor 50%),
+		linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position:
+		calc(100% - 1.2rem) calc(50% + 0.1rem),
+		calc(100% - 0.85rem) calc(50% + 0.1rem);
+	background-size: 0.4rem 0.4rem, 0.4rem 0.4rem;
+	background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+	.ada-job-embed select:not([multiple]):not([size]),
+	.ada-job-embed select[size="1"],
+	.ada-job-form select:not([multiple]):not([size]),
+	.ada-job-form select[size="1"],
+	.ada-job-filter-select:not([multiple]):not([size]),
+	.ada-job-filter-select[size="1"] {
+		-webkit-appearance: menulist;
+		-moz-appearance: menulist;
+		appearance: auto;
+		padding-right: 0.75rem;
+		background-image: none;
+	}
+}
+
 .ada-job-search-input {
 	flex: 1;
 	min-width: 200px;
