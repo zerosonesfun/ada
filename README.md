@@ -1232,7 +1232,7 @@ For issues, questions, or feature requests, please contact the theme developer o
 
 ---
 
-**Version**: 2.3.1  
+**Version**: 1.3.1  
 **Last Updated**: 2026  
 **Author**: Billy Wilcosky  
 **License**: [MIT](LICENSE)  

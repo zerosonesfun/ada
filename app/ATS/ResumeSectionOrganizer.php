@@ -4,7 +4,7 @@
  *
  * @package AdaTheme\ATS
  * @author Billy Wilcosky
- * @since 2.3.1
+ * @since 1.3.1
  */
 
 namespace AdaTheme\ATS;
