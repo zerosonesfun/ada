@@ -107,8 +107,11 @@ Navigate to **Appearance > Ada Settings** (or directly to `wp-admin/themes.php?p
 
 #### Application Form Tab
 
-Configure the fields that appear on public job application forms:
+Configure application limits and the fields that appear on public job application forms:
 
+- **Maximum active applications per email**: How many jobs one email address can be considered for at the same time. `0` means unlimited. Rejected and hired applications do not count toward this cap. Incomplete drafts do not count.
+- **Active application limit message**: Text shown when an applicant reaches that cap. Use `{limit}` where the saved number should appear.
+- **One application per job**: A completed application blocks another public apply for the same job and email, unless that job’s status is rejected. An incomplete application for the same job can still be finished.
 - **Default Fields**: Name, Email, Phone, Cover Letter, Resume
 - **Add Custom Fields**: Click "Add Field" to add text, textarea, select, checkbox, or file upload fields
 - **Field Options**:
@@ -369,7 +372,8 @@ The Ada ATS automatically parses uploaded resumes to extract:
 
 3. **Extracted Text**:
    - Full text content of the resume
-   - Preserved formatting and structure
+   - Line breaks are kept when the source file provides them
+   - Organized on the candidate profile into Beginning, Work Experience, Education, and Other
    - Available for search and review
 
 ### Supported File Formats
@@ -417,9 +421,10 @@ During resume upload, candidates see real-time progress:
 
 On the candidate detail page (`/ats/candidate/{id}`):
 
-1. **Extracted Text**: Scrollable box showing the full parsed resume text
-2. **Tags**: Automatically extracted skills displayed as tags
-3. **Contact Info**: Name, email, and phone (if extracted)
+1. **View Resume**: Opens the uploaded file. Use this when you only need the original resume.
+2. **Parsed Resume**: Collapsed by default. Expand it to review extracted text organized into Beginning, Work Experience, Education, and Other.
+3. **Tags**: Automatically extracted skills displayed as tags
+4. **Contact Info**: Name, email, and phone (if extracted)
 
 ### Troubleshooting Parsing
 
@@ -638,7 +643,7 @@ Navigate to `/ats/candidate/{id}` to view full candidate information.
 
 - **Basic Info**: Name, email, phone
 - **Resume**: View/download resume (authenticated; private storage)
-- **Parsed Resume Text**: Scrollable box with extracted text
+- **Parsed Resume Text**: Collapsed by default; expand to see extracted text organized into Beginning, Work Experience, Education, and Other
 - **Tags**: Skills extracted from resume (click to remove)
 - **Rating**: Star rating (average of all recruiter ratings)
 - **Assigned Recruiter**: Currently assigned recruiter
@@ -926,6 +931,10 @@ Navigate to **Appearance > Ada Settings** to access all configuration options.
 
 - Custom fields for public application forms
 - Field types: text, email, textarea, select, checkbox, file
+- One completed application per job per email, unless that job’s status is rejected
+- Optional cap on how many active applications one email can hold across jobs (`0` means unlimited)
+- Editable applicant-facing message when the active-application cap is reached
+- Rejected and hired applications do not count as active; staff with candidate-edit access are not limited
 
 #### 4. Candidate Statuses
 
@@ -1223,7 +1232,7 @@ For issues, questions, or feature requests, please contact the theme developer o
 
 ---
 
-**Version**: 2.3.0  
+**Version**: 2.3.1  
 **Last Updated**: 2026  
 **Author**: Billy Wilcosky  
 **License**: [MIT](LICENSE)  

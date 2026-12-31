@@ -317,6 +317,7 @@
 			});
 			$('#ada-resume-upload').on('change', this.uploadResume.bind(this));
 			$(document).on('click', '.ada-delete-resume', this.deleteResume.bind(this));
+			$(document).on('click', '.ada-parsed-resume-toggle', this.toggleParsedResume.bind(this));
 			$(document).on('click', '.ada-alert-candidate-link', this.alertIncompleteCandidate.bind(this));
 			
 			// Email candidate modal
@@ -854,22 +855,15 @@
 			let editHtml = '';
 			
 			applicationFields.forEach(function(field) {
-				const fieldName = field.name;
+				const fieldName = field.name || '';
 				const fieldLabel = field.label || fieldName;
+				const normalizedName = String(fieldName).toLowerCase();
+				const isResumeField = normalizedName === 'resume' || normalizedName === 'resume_url' || normalizedName === 'resume_field' || (field.type === 'file' && normalizedName.includes('resume'));
 				
-				// Skip name, email, phone as they're in contact section
-				// Skip resume_url as it's in the resume section (but allow 'resume' field to show as a link if it exists)
-				if (fieldName === 'name' || fieldName === 'email' || fieldName === 'phone' || fieldName === 'resume_url') {
+				// Skip name, email, and phone: they belong to Contact Information.
+				// Skip resume fields: the Resume section already has the view link.
+				if (fieldName === 'name' || fieldName === 'email' || fieldName === 'phone' || isResumeField) {
 					return;
-				}
-				
-				// Handle resume field specially - show as a link if resume_url exists
-				if (fieldName === 'resume' && candidate.resume_url) {
-					const resumeHref = self.gatedResumeUrl(candidate.resume_url);
-					viewHtml += `
-						<p><strong>${self.escapeHtml(fieldLabel)}:</strong> <a href="${self.escapeHtml(resumeHref)}" target="_blank" rel="noopener noreferrer" class="ada-resume-link">View Resume</a></p>
-					`;
-					return; // Don't add edit field for resume (handled separately)
 				}
 				
 				const fieldValue = candidate[fieldName] || '';
@@ -882,9 +876,20 @@
 					? (isHTML ? fieldValue : self.escapeHtml(String(fieldValue)))
 					: 'N/A';
 				
-				viewHtml += `
-					<p><strong>${safeLabel}:</strong> <span class="ada-field-value ada-formatted-text" data-field="${safeName}">${displayValue}</span></p>
-				`;
+				// Block HTML cannot live inside a paragraph/span, or the browser
+				// lifts lists and paragraphs out of the formatted-text wrapper.
+				if (isHTML && displayValue !== 'N/A') {
+					viewHtml += `
+						<div class="ada-application-field">
+							<strong>${safeLabel}:</strong>
+							<div class="ada-field-value ada-formatted-text" data-field="${safeName}">${displayValue}</div>
+						</div>
+					`;
+				} else {
+					viewHtml += `
+						<p><strong>${safeLabel}:</strong> <span class="ada-field-value ada-formatted-text" data-field="${safeName}">${displayValue}</span></p>
+					`;
+				}
 				
 				// Edit mode
 				let inputHtml = '';
@@ -1060,16 +1065,7 @@
 			
 			if (candidate.resume_url) {
 				html += '<p><a href="' + this.escapeHtml(this.gatedResumeUrl(candidate.resume_url)) + '" target="_blank" rel="noopener noreferrer" class="ada-resume-link">View Resume</a></p>';
-				
-				// Show parsed resume text if available
-				if (candidate.parsed_resume_text) {
-					html += '<div class="ada-parsed-resume">';
-					html += '<h3>' + this.escapeHtml('Parsed Resume Content') + '</h3>';
-					html += '<div class="ada-parsed-resume-text">';
-					html += this.escapeHtml(candidate.parsed_resume_text);
-					html += '</div>';
-					html += '</div>';
-				}
+				html += this.renderParsedResume(candidate);
 				
 				if (adaATS.canEdit) {
 					html += '<button type="button" class="ada-ats-button ada-delete-resume" style="margin-top: 1rem;">Delete Resume</button>';
@@ -1079,6 +1075,82 @@
 			}
 			
 			$('#ada-candidate-resume').html(html);
+		},
+
+		hasParsedResumeSections: function(sections) {
+			if (!sections || typeof sections !== 'object') {
+				return false;
+			}
+
+			return ['beginning', 'experience', 'education', 'other'].some(function(key) {
+				return sections[key] && String(sections[key]).trim();
+			});
+		},
+
+		renderParsedResume: function(candidate) {
+			const sections = candidate.parsed_resume_sections;
+			const hasSections = this.hasParsedResumeSections(sections);
+			const fallbackText = candidate.parsed_resume_text ? String(candidate.parsed_resume_text).trim() : '';
+
+			if (!hasSections && !fallbackText) {
+				return '';
+			}
+
+			const sectionLabels = {
+				beginning: 'Beginning',
+				experience: 'Work Experience',
+				education: 'Education',
+				other: 'Other'
+			};
+			let bodyHtml = '';
+
+			if (hasSections) {
+				['beginning', 'experience', 'education', 'other'].forEach(function(key) {
+					const sectionText = sections[key] ? String(sections[key]).trim() : '';
+					if (!sectionText) {
+						return;
+					}
+
+					bodyHtml += '<section class="ada-parsed-resume-section">';
+					bodyHtml += '<h4>' + this.escapeHtml(sectionLabels[key]) + '</h4>';
+					bodyHtml += '<div class="ada-parsed-resume-section-body">' + this.escapeHtml(sectionText) + '</div>';
+					bodyHtml += '</section>';
+				}.bind(this));
+			} else {
+				bodyHtml += '<div class="ada-parsed-resume-section-body">' + this.escapeHtml(fallbackText) + '</div>';
+			}
+
+			let html = '<div class="ada-parsed-resume">';
+			html += '<button type="button" class="ada-parsed-resume-toggle" aria-expanded="false" aria-controls="ada-parsed-resume-panel">';
+			html += this.escapeHtml('Show parsed resume');
+			html += '</button>';
+			html += '<div id="ada-parsed-resume-panel" class="ada-parsed-resume-text" hidden>';
+			html += bodyHtml;
+			html += '</div>';
+			html += '</div>';
+
+			return html;
+		},
+
+		toggleParsedResume: function(e) {
+			e.preventDefault();
+
+			const $toggle = $(e.currentTarget);
+			const panelId = $toggle.attr('aria-controls');
+			const $panel = panelId ? $('#' + panelId) : $();
+			if (!$panel.length) {
+				return;
+			}
+
+			const expanded = $toggle.attr('aria-expanded') === 'true';
+			$toggle.attr('aria-expanded', expanded ? 'false' : 'true');
+			$toggle.text(expanded ? 'Show parsed resume' : 'Hide parsed resume');
+
+			if (expanded) {
+				$panel.attr('hidden', true);
+			} else {
+				$panel.removeAttr('hidden');
+			}
 		},
 
 		renderTimeline: function(timeline, append) {
@@ -3005,6 +3077,11 @@
 			formData.append('resume', file);
 			formData.append('requisition_id', jobId);
 			formData.append('nonce', adaATS.nonce);
+
+			const emailField = document.querySelector('#ada-job-apply-form input[name="email"]');
+			if (emailField && emailField.value) {
+				formData.append('email', emailField.value);
+			}
 			
 			// Add session key if available
 			const sessionKey = this.formSessionKey || $('#ada-job-apply-form input[name="form_session_key"]').val();

@@ -92,6 +92,10 @@ class CandidateController {
 			$candidate['current_requisition_id'] = $requisition_id;
 		}
 
+		$parsed_resume_text = isset( $candidate['parsed_resume_text'] ) ? (string) $candidate['parsed_resume_text'] : '';
+		$candidate['parsed_resume_text']     = \AdaTheme\ATS\ResumeSectionOrganizer::normalize_display_text( $parsed_resume_text );
+		$candidate['parsed_resume_sections'] = \AdaTheme\ATS\ResumeSectionOrganizer::organize( $parsed_resume_text );
+
 		wp_send_json_success( $candidate );
 	}
 
@@ -738,7 +742,7 @@ class CandidateController {
 				if ( ! empty( $contact_info['email'] ) ) {
 					$existing_email = get_post_meta( $candidate_id, 'ada_email', true );
 					if ( empty( $existing_email ) ) {
-						update_post_meta( $candidate_id, 'ada_email', sanitize_email( $contact_info['email'] ) );
+						update_post_meta( $candidate_id, 'ada_email', \AdaTheme\ATS\Models\Candidate::normalize_application_email( $contact_info['email'] ) );
 					}
 				}
 				if ( ! empty( $contact_info['phone'] ) ) {

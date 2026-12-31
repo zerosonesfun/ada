@@ -12,7 +12,8 @@
 	],
 	"require": {
 		"php": ">=7.4",
-		"smalot/pdfparser": "^2.7"
+		"smalot/pdfparser": "^2.7",
+		"vanderlee/php-sentence": "^1.0"
 	},
 	"autoload": {
 		"psr-4": {
@@ -20,4 +21,3 @@
 		}
 	}
 }
-

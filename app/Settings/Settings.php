@@ -35,6 +35,7 @@ class Settings {
 	private function setup_hooks() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_filter( 'option_page_capability_ada_application', array( $this, 'application_settings_capability' ) );
 		add_action( 'admin_init', array( $this, 'maybe_migrate_resumes' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_media_uploader' ) );
 	}
@@ -98,7 +99,32 @@ class Settings {
 		register_setting( 'ada_requisition', 'ada_requisition_fields', array( 'sanitize_callback' => array( $this, 'sanitize_json' ) ) );
 
 		// Application form fields
-		register_setting( 'ada_application', 'ada_application_fields', array( 'sanitize_callback' => array( $this, 'sanitize_json' ) ) );
+		register_setting(
+			'ada_application',
+			'ada_application_fields',
+			array(
+				'sanitize_callback' => array( $this, 'sanitize_json' ),
+				'capability'        => 'manage_ada_settings',
+			)
+		);
+		register_setting(
+			'ada_application',
+			'ada_max_active_applications',
+			array(
+				'sanitize_callback' => array( $this, 'sanitize_max_active_applications' ),
+				'capability'        => 'manage_ada_settings',
+				'default'           => 0,
+			)
+		);
+		register_setting(
+			'ada_application',
+			'ada_max_active_applications_message',
+			array(
+				'sanitize_callback' => 'sanitize_textarea_field',
+				'capability'        => 'manage_ada_settings',
+				'default'           => '',
+			)
+		);
 		
 		// Candidate statuses
 		register_setting( 'ada_statuses', 'ada_candidate_statuses', array( 'sanitize_callback' => array( $this, 'sanitize_json' ) ) );
@@ -206,6 +232,33 @@ class Settings {
 	 */
 	public function sanitize_checkbox( $value ) {
 		return $value ? '1' : '';
+	}
+
+	/**
+	 * Sanitize the maximum active applications setting.
+	 *
+	 * Empty or 0 means no cap.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int
+	 */
+	public function sanitize_max_active_applications( $value ) {
+		if ( '' === $value || null === $value || ! is_numeric( $value ) ) {
+			return 0;
+		}
+
+		$value = (int) $value;
+
+		return $value > 0 ? $value : 0;
+	}
+
+	/**
+	 * Capability required to save Application Form settings.
+	 *
+	 * @return string
+	 */
+	public function application_settings_capability() {
+		return 'manage_ada_settings';
 	}
 
 	/**
@@ -563,10 +616,6 @@ class Settings {
 						</td>
 					</tr>
 				</table>
-			</div>
-			<?php else : ?>
-			<div class="notice notice-info inline">
-				<p><?php esc_html_e( 'Game Mode is part of the Retro theme. Switch Appearance to Retro to configure Game Mode.', 'ada-theme' ); ?></p>
 			</div>
 			<?php endif; ?>
 			
@@ -1069,7 +1118,48 @@ class Settings {
 			'checkbox' => __( 'Checkbox', 'ada-theme' ),
 			'radio'    => __( 'Radio', 'ada-theme' ),
 		);
+
+		$max_active_applications = absint( get_option( 'ada_max_active_applications', 0 ) );
+		$max_active_message      = (string) get_option( 'ada_max_active_applications_message', '' );
+		if ( '' === trim( $max_active_message ) ) {
+			$max_active_message = \AdaTheme\ATS\Models\Candidate::get_default_active_application_limit_message();
+		}
 		?>
+		<h2><?php esc_html_e( 'Application Limits', 'ada-theme' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row">
+					<label for="ada_max_active_applications"><?php esc_html_e( 'Maximum active applications per email', 'ada-theme' ); ?></label>
+				</th>
+				<td>
+					<input
+						type="number"
+						id="ada_max_active_applications"
+						name="ada_max_active_applications"
+						value="<?php echo esc_attr( $max_active_applications ); ?>"
+						min="0"
+						step="1"
+						class="small-text"
+					>
+					<p class="description"><?php esc_html_e( 'How many jobs one email address can be considered for at the same time. Enter 0 for unlimited. Rejected and hired applications do not count.', 'ada-theme' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<label for="ada_max_active_applications_message"><?php esc_html_e( 'Active application limit message', 'ada-theme' ); ?></label>
+				</th>
+				<td>
+					<textarea
+						id="ada_max_active_applications_message"
+						name="ada_max_active_applications_message"
+						rows="5"
+						class="large-text"
+					><?php echo esc_textarea( $max_active_message ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'Shown to an applicant who tries to apply after reaching the limit. Use {limit} where the saved number should appear.', 'ada-theme' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
 		<h2><?php esc_html_e( 'Application Form Fields', 'ada-theme' ); ?></h2>
 		<p><?php esc_html_e( 'Configure the fields that applicants will fill out when applying to any requisition. Drag fields to reorder.', 'ada-theme' ); ?></p>
 		

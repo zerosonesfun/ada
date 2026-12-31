@@ -200,12 +200,16 @@ class ResumeParser {
 	 * @return string Cleaned text
 	 */
 	private static function preprocess_resume_text( $text ) {
-		// Remove excessive whitespace
-		$text = preg_replace( '/\s+/', ' ', $text );
-		
-		// Fix common PDF extraction issues
+		// Keep line breaks so later sectioning can use resume structure.
 		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
-		
+
+		// Drop leftover PDF control characters and bullet artifacts, including DEL.
+		$text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', ' ', $text );
+
+		// Collapse spaces and tabs on each line, but keep newlines.
+		$text = preg_replace( '/[^\S\n]+/', ' ', $text );
+		$text = preg_replace( "/\n{3,}/", "\n\n", $text );
+
 		// Fix character encoding issues
 		$text = mb_convert_encoding( $text, 'UTF-8', 'UTF-8' );
 
@@ -237,12 +241,12 @@ class ResumeParser {
 			}
 		}
 
-		// Extract phone
+		// Extract phone. Do not use \b immediately before "("; that is not a word boundary.
 		$phone_patterns = array(
-			'/\b\d{3}[-.\s]+\d{3}[-.\s]+\d{4}\b/',
-			'/\b\(\d{3}\)\s?\d{3}[-.\s]?\d{4}\b/',
-			'/\b\+\d{1,3}[-.\s]?\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/',
-			'/\b\d{10}\b/',
+			'/(?<!\d)\(\d{3}\)\s*\d{3}[-.\s]?\d{4}(?!\d)/',
+			'/(?<!\d)\+\d{1,3}[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}(?!\d)/',
+			'/(?<!\d)\d{3}[-.\s]+\d{3}[-.\s]+\d{4}(?!\d)/',
+			'/(?<!\d)\d{10}(?!\d)/',
 		);
 
 		foreach ( $phone_patterns as $pattern ) {
@@ -459,12 +463,14 @@ class ResumeParser {
 		// Read main document XML
 		$document_xml = $zip->getFromName( 'word/document.xml' );
 		if ( $document_xml ) {
+			// Keep paragraph and line-break structure from the Word document.
+			$document_xml = preg_replace( '/<w:tab\b[^>]*\/>/', "\t", $document_xml );
+			$document_xml = preg_replace( '/<w:br\b[^>]*\/>/', "\n", $document_xml );
+			$document_xml = str_replace( array( '</w:p>', '</w:tr>' ), "\n", $document_xml );
 			// Remove XML tags and extract text
 			$text = strip_tags( $document_xml );
 			// Decode XML entities
 			$text = html_entity_decode( $text, ENT_QUOTES | ENT_XML1, 'UTF-8' );
-			// Clean up whitespace
-			$text = preg_replace( '/\s+/', ' ', $text );
 		}
 		
 		$zip->close();

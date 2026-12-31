@@ -634,25 +634,6 @@ class REST {
 				}
 			}
 
-			// Create new candidate if not found
-			if ( ! $candidate_id ) {
-				$candidate_name = ! empty( $contact_info['name'] ) ? $contact_info['name'] : __( 'Incomplete Application', 'ada-theme' );
-				
-				$candidate_id = wp_insert_post( array(
-					'post_type'   => 'ada_candidate',
-					'post_status' => 'publish',
-					'post_title'  => sanitize_text_field( $candidate_name ),
-				) );
-
-				if ( is_wp_error( $candidate_id ) ) {
-					if ( ! empty( $resume_path ) && file_exists( $resume_path ) ) {
-						wp_delete_file( $resume_path );
-					}
-					return $candidate_id;
-				}
-
-				$is_new = true;
-			}
 		} else {
 			// Verify candidate exists
 			$candidate = get_post( $candidate_id );
@@ -662,6 +643,54 @@ class REST {
 				}
 				return new \WP_Error( 'invalid_candidate', __( 'Invalid candidate ID', 'ada-theme' ), array( 'status' => 400 ) );
 			}
+		}
+
+		// Enforce limits before creating a candidate or storing the resume.
+		// Continuing an incomplete draft is allowed here; the cap is checked again on submit.
+		$continuing_incomplete = $candidate_id && get_post_meta( $candidate_id, 'ada_application_incomplete', true );
+		if ( ! $continuing_incomplete ) {
+			$limit_email = '';
+			if ( ! empty( $data['email'] ) ) {
+				$limit_email = $data['email'];
+			} elseif ( ! empty( $contact_info['email'] ) ) {
+				$limit_email = $contact_info['email'];
+			} elseif ( $candidate_id ) {
+				$limit_email = get_post_meta( $candidate_id, 'ada_email', true );
+			}
+
+			$limit_requisition_id = $requisition_id;
+			if ( ! $limit_requisition_id && $candidate_id ) {
+				$linked_requisitions  = \AdaTheme\ATS\Models\Candidate::get_linked_requisition_ids( $candidate_id );
+				$limit_requisition_id = ! empty( $linked_requisitions ) ? $linked_requisitions[0] : 0;
+			}
+
+			$limit_block = $this->guard_public_application_limits( $limit_email, $limit_requisition_id );
+			if ( is_wp_error( $limit_block ) ) {
+				if ( ! empty( $resume_path ) && file_exists( $resume_path ) ) {
+					wp_delete_file( $resume_path );
+				}
+				return $limit_block;
+			}
+		}
+
+		// Create new candidate if not found
+		if ( ! $candidate_id ) {
+			$candidate_name = ! empty( $contact_info['name'] ) ? $contact_info['name'] : __( 'Incomplete Application', 'ada-theme' );
+
+			$candidate_id = wp_insert_post( array(
+				'post_type'   => 'ada_candidate',
+				'post_status' => 'publish',
+				'post_title'  => sanitize_text_field( $candidate_name ),
+			) );
+
+			if ( is_wp_error( $candidate_id ) ) {
+				if ( ! empty( $resume_path ) && file_exists( $resume_path ) ) {
+					wp_delete_file( $resume_path );
+				}
+				return $candidate_id;
+			}
+
+			$is_new = true;
 		}
 
 		// Replace prior resume (if any), then store private path (never a public URL)
@@ -682,7 +711,7 @@ class REST {
 
 		// Auto-fill contact information if extracted
 		if ( ! empty( $contact_info['email'] ) ) {
-			update_post_meta( $candidate_id, 'ada_email', sanitize_email( $contact_info['email'] ) );
+			update_post_meta( $candidate_id, 'ada_email', \AdaTheme\ATS\Models\Candidate::normalize_application_email( $contact_info['email'] ) );
 		}
 		if ( ! empty( $contact_info['phone'] ) ) {
 			update_post_meta( $candidate_id, 'ada_phone', sanitize_text_field( $contact_info['phone'] ) );
@@ -936,6 +965,15 @@ class REST {
 			}
 		}
 
+		// Enforce one application per job and the optional active-application cap
+		// before storing a resume or creating a candidate.
+		if ( $requisition_id && ! empty( $data['email'] ) ) {
+			$limit_block = $this->guard_public_application_limits( $data['email'], $requisition_id );
+			if ( is_wp_error( $limit_block ) ) {
+				return $limit_block;
+			}
+		}
+
 		// Upload resume only after all request validation (avoids orphan files).
 		if ( ! empty( $_FILES['resume'] ) && UPLOAD_ERR_OK === $_FILES['resume']['error'] ) {
 			$allowed_types = array( 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' );
@@ -1004,6 +1042,7 @@ class REST {
 			'resume_relative_path',
 			'resume_parsed',
 			'parsed_resume_text',
+			'parsed_resume_sections',
 			'application_incomplete',
 			'application_complete',
 			'status',
@@ -1033,6 +1072,10 @@ class REST {
 			update_post_meta( $candidate_id, 'ada_' . sanitize_key( $key ), $sanitized_value );
 		}
 
+		if ( ! empty( $data['email'] ) ) {
+			update_post_meta( $candidate_id, 'ada_email', \AdaTheme\ATS\Models\Candidate::normalize_application_email( $data['email'] ) );
+		}
+
 		// Link to requisition (use add_requisition to handle multiple requisitions)
 		if ( $requisition_id ) {
 			\AdaTheme\ATS\Models\Candidate::add_requisition( $candidate_id, $requisition_id );
@@ -1058,7 +1101,7 @@ class REST {
 			if ( ! empty( $contact_info['email'] ) ) {
 				$existing_email = get_post_meta( $candidate_id, 'ada_email', true );
 				if ( empty( $existing_email ) ) {
-					update_post_meta( $candidate_id, 'ada_email', sanitize_email( $contact_info['email'] ) );
+					update_post_meta( $candidate_id, 'ada_email', \AdaTheme\ATS\Models\Candidate::normalize_application_email( $contact_info['email'] ) );
 				}
 			}
 			if ( ! empty( $contact_info['phone'] ) ) {
@@ -1465,6 +1508,35 @@ class REST {
 		$points  = intval( get_user_meta( $user_id, 'ada_points', true ) );
 
 		return rest_ensure_response( array( 'points' => $points ) );
+	}
+
+	/**
+	 * Lock and evaluate public application limits for one email and job.
+	 *
+	 * @param string $email          Email address.
+	 * @param int    $requisition_id Requisition ID.
+	 * @return true|\WP_Error True when the application may continue.
+	 */
+	private function guard_public_application_limits( $email, $requisition_id ) {
+		if ( ! \AdaTheme\ATS\Models\Candidate::acquire_public_application_lock( $email ) ) {
+			return new \WP_Error(
+				'application_limit_busy',
+				__( 'Please wait a moment and try again.', 'ada-theme' ),
+				array( 'status' => 429 )
+			);
+		}
+
+		if ( ! \AdaTheme\ATS\Models\Candidate::current_user_can_bypass_application_limits() ) {
+			$normalized = \AdaTheme\ATS\Models\Candidate::normalize_application_email( $email );
+			if ( '' !== $normalized ) {
+				register_shutdown_function(
+					array( \AdaTheme\ATS\Models\Candidate::class, 'release_public_application_lock' ),
+					$normalized
+				);
+			}
+		}
+
+		return \AdaTheme\ATS\Models\Candidate::get_public_application_block( $email, $requisition_id );
 	}
 
 	/**

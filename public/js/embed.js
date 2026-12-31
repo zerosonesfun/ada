@@ -711,6 +711,11 @@
 			const formData = new FormData();
 			formData.append('resume', file);
 			formData.append('requisition_id', jobId);
+
+			const emailField = form ? form.querySelector('input[name="email"]') : null;
+			if (emailField && emailField.value) {
+				formData.append('email', emailField.value);
+			}
 			
 			// Get nonce if available (may not be available on external sites)
 			const nonce = this.getNonce();
@@ -934,7 +939,7 @@
 			// Send request
 			// Add session key to form data
 			if (sessionKey) {
-				fd.append('form_session_key', sessionKey);
+				formData.append('form_session_key', sessionKey);
 			}
 			
 			xhr.open('POST', this.apiUrl + 'upload-resume');
@@ -1067,10 +1072,11 @@
 							}
 						}
 					} else {
+						const errorMsg = result.message || 'Error submitting application';
 						if (typeof AdaDialogs !== 'undefined') {
-							AdaDialogs.alert('Error submitting application');
+							AdaDialogs.alert(errorMsg);
 						} else {
-							alert('Error submitting application');
+							alert(errorMsg);
 						}
 					}
 				})
@@ -1132,10 +1138,11 @@
 							}
 						}
 					} else {
+						const errorMsg = result.message || 'Error submitting application';
 						if (typeof AdaDialogs !== 'undefined') {
-							AdaDialogs.alert('Error submitting application');
+							AdaDialogs.alert(errorMsg);
 						} else {
-							alert('Error submitting application');
+							alert(errorMsg);
 						}
 					}
 				})

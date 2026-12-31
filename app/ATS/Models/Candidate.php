@@ -534,6 +534,439 @@ class Candidate {
 	}
 
 	/**
+	 * Normalize an applicant email for identity checks.
+	 *
+	 * @param string $email Email address.
+	 * @return string
+	 */
+	public static function normalize_application_email( $email ) {
+		return strtolower( trim( sanitize_email( (string) $email ) ) );
+	}
+
+	/**
+	 * Default applicant-facing message when the active-application cap is reached.
+	 *
+	 * @return string
+	 */
+	public static function get_default_active_application_limit_message() {
+		return __( 'You are being considered for {limit} jobs. In order to ensure we have time to properly review all applicants, we do not allow more than {limit} active applications at a time. If you receive a notice that you are no longer being considered for a job, then you can come back and apply.', 'ada-theme' );
+	}
+
+	/**
+	 * Applicant-facing message for the active-application cap.
+	 *
+	 * @param int $limit Saved cap.
+	 * @return string
+	 */
+	public static function get_active_application_limit_message( $limit ) {
+		$message = (string) get_option( 'ada_max_active_applications_message', '' );
+		if ( '' === trim( $message ) ) {
+			$message = self::get_default_active_application_limit_message();
+		}
+
+		$message = wp_strip_all_tags( $message );
+
+		return str_replace( '{limit}', (string) absint( $limit ), $message );
+	}
+
+	/**
+	 * Whether the current user is exempt from public application limits.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_can_bypass_application_limits() {
+		return current_user_can( 'edit_ada_candidates' ) || current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Find candidate IDs stored with an email address.
+	 *
+	 * One lookup by email. Does not load every candidate on the site.
+	 *
+	 * @param string $email Email address.
+	 * @return int[]
+	 */
+	public static function get_candidate_ids_by_email( $email ) {
+		$normalized = self::normalize_application_email( $email );
+		if ( '' === $normalized ) {
+			return array();
+		}
+
+		global $wpdb;
+
+		// LOWER() matches emails saved with different capitalization.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT pm.post_id
+				FROM {$wpdb->postmeta} pm
+				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				WHERE pm.meta_key = 'ada_email'
+					AND LOWER(TRIM(pm.meta_value)) = %s
+					AND p.post_type = 'ada_candidate'
+					AND p.post_status = 'publish'",
+				$normalized
+			)
+		);
+
+		$ids = array_values( array_unique( array_map( 'absint', (array) $ids ) ) );
+		if ( ! empty( $ids ) ) {
+			update_meta_cache( 'post', $ids );
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * Option name for the per-email public application lock.
+	 *
+	 * @param string $email Normalized email.
+	 * @return string
+	 */
+	private static function get_application_lock_key( $email ) {
+		return 'ada_apply_lock_' . md5( $email );
+	}
+
+	/**
+	 * Serialize public apply and resume-upload checks for one email.
+	 *
+	 * @param string $email Email address.
+	 * @return bool True when this request holds the lock or no lock is needed.
+	 */
+	public static function acquire_public_application_lock( $email ) {
+		if ( self::current_user_can_bypass_application_limits() ) {
+			return true;
+		}
+
+		$email = self::normalize_application_email( $email );
+		if ( '' === $email ) {
+			return true;
+		}
+
+		$key = self::get_application_lock_key( $email );
+		$raw = self::get_application_lock_raw_value( $key );
+		if ( null !== $raw && self::application_lock_is_stale( $raw ) ) {
+			self::delete_application_lock_if_raw_value( $key, $raw );
+		}
+
+		$token = wp_generate_password( 20, false, false );
+		$value = time() . '|' . $token;
+		if ( ! add_option( $key, $value, '', 'no' ) ) {
+			return false;
+		}
+
+		self::application_lock_tokens( $email, $token );
+
+		return true;
+	}
+
+	/**
+	 * Release the per-email public application lock held by this request.
+	 *
+	 * @param string $email Email address.
+	 */
+	public static function release_public_application_lock( $email ) {
+		$email = self::normalize_application_email( $email );
+		$token = self::application_lock_tokens( $email );
+		if ( '' === $email || '' === $token ) {
+			return;
+		}
+
+		$key = self::get_application_lock_key( $email );
+		$raw = self::get_application_lock_raw_value( $key );
+		if ( null === $raw || ! self::application_lock_token_matches( $raw, $token ) ) {
+			return;
+		}
+
+		self::delete_application_lock_if_raw_value( $key, $raw );
+		self::application_lock_tokens( $email, '' );
+	}
+
+	/**
+	 * Remember or read the lock token for this request.
+	 *
+	 * @param string      $email Normalized email.
+	 * @param string|null $token Token to store, empty string to clear, or null to read.
+	 * @return string
+	 */
+	private static function application_lock_tokens( $email, $token = null ) {
+		static $tokens = array();
+
+		if ( null === $token ) {
+			return isset( $tokens[ $email ] ) ? $tokens[ $email ] : '';
+		}
+
+		if ( '' === $token ) {
+			unset( $tokens[ $email ] );
+			return '';
+		}
+
+		$tokens[ $email ] = $token;
+
+		return $token;
+	}
+
+	/**
+	 * Read the stored lock value without unserializing surprises.
+	 *
+	 * @param string $key Option name.
+	 * @return string|null
+	 */
+	private static function get_application_lock_raw_value( $key ) {
+		global $wpdb;
+
+		$raw = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1",
+				$key
+			)
+		);
+
+		return null === $raw ? null : (string) $raw;
+	}
+
+	/**
+	 * Whether a stored lock value is older than the lock timeout.
+	 *
+	 * @param string $raw Stored option value.
+	 * @return bool
+	 */
+	private static function application_lock_is_stale( $raw ) {
+		$parts = explode( '|', $raw, 2 );
+		$time  = isset( $parts[0] ) ? absint( $parts[0] ) : 0;
+
+		return $time < 1 || ( time() - $time ) > 20;
+	}
+
+	/**
+	 * Whether a stored lock value belongs to this request.
+	 *
+	 * @param string $raw   Stored option value.
+	 * @param string $token Request token.
+	 * @return bool
+	 */
+	private static function application_lock_token_matches( $raw, $token ) {
+		$parts = explode( '|', $raw, 2 );
+
+		return isset( $parts[1] ) && hash_equals( $parts[1], $token );
+	}
+
+	/**
+	 * Delete a lock only when it still has the value this request observed.
+	 *
+	 * @param string $key Option name.
+	 * @param string $raw Expected option value.
+	 */
+	private static function delete_application_lock_if_raw_value( $key, $raw ) {
+		global $wpdb;
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
+				$key,
+				$raw
+			)
+		);
+		wp_cache_delete( $key, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+	}
+
+	/**
+	 * Whether an application has been submitted.
+	 *
+	 * Incomplete drafts are excluded. Staff-created records without the
+	 * incomplete flag count as completed applications.
+	 *
+	 * @param int $candidate_id Candidate post ID.
+	 * @return bool
+	 */
+	public static function is_completed_application( $candidate_id ) {
+		return ! (bool) get_post_meta( $candidate_id, 'ada_application_incomplete', true );
+	}
+
+	/**
+	 * Requisition IDs linked to a candidate.
+	 *
+	 * @param int $candidate_id Candidate post ID.
+	 * @return int[]
+	 */
+	public static function get_linked_requisition_ids( $candidate_id ) {
+		$requisitions = array();
+
+		$primary_req_id = get_post_meta( $candidate_id, 'ada_requisition_id', true );
+		if ( $primary_req_id ) {
+			$requisitions[] = absint( $primary_req_id );
+		}
+
+		$additional_req_ids = get_post_meta( $candidate_id, 'ada_requisition_ids', true );
+		if ( is_array( $additional_req_ids ) ) {
+			$requisitions = array_merge( $requisitions, array_map( 'absint', $additional_req_ids ) );
+		} elseif ( is_string( $additional_req_ids ) && preg_match( '/^a:\d+:/', $additional_req_ids ) ) {
+			$unserialized = maybe_unserialize( $additional_req_ids );
+			if ( is_array( $unserialized ) ) {
+				$requisitions = array_merge( $requisitions, array_map( 'absint', $unserialized ) );
+			}
+		}
+
+		return array_values( array_unique( array_filter( $requisitions ) ) );
+	}
+
+	/**
+	 * Whether a per-job status means the applicant is no longer being considered as active.
+	 *
+	 * Rejected and hired applications are not active.
+	 *
+	 * @param string $status_slug Status or substep slug.
+	 * @return bool
+	 */
+	public static function is_inactive_application_status( $status_slug ) {
+		$parent   = self::get_parent_status( $status_slug );
+		$parent   = $parent ? $parent : $status_slug;
+		$rejected = self::get_rejected_status();
+		$hired    = self::get_hired_status();
+
+		if ( $rejected && $parent === $rejected ) {
+			return true;
+		}
+
+		if ( $hired && $parent === $hired ) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Completed applications for an email, keyed by requisition.
+	 *
+	 * @param string $email Email address.
+	 * @return array<int, array<int, string>> Map of requisition ID to list of status slugs.
+	 */
+	public static function get_completed_applications_by_email( $email ) {
+		static $cache = array();
+
+		$normalized = self::normalize_application_email( $email );
+		if ( isset( $cache[ $normalized ] ) ) {
+			return $cache[ $normalized ];
+		}
+
+		$applications = array();
+
+		foreach ( self::get_candidate_ids_by_email( $email ) as $candidate_id ) {
+			if ( ! self::is_completed_application( $candidate_id ) ) {
+				continue;
+			}
+
+			foreach ( self::get_linked_requisition_ids( $candidate_id ) as $requisition_id ) {
+				$requisition = get_post( $requisition_id );
+				if ( ! $requisition || 'ada_requisition' !== $requisition->post_type ) {
+					continue;
+				}
+
+				if ( ! isset( $applications[ $requisition_id ] ) ) {
+					$applications[ $requisition_id ] = array();
+				}
+				$applications[ $requisition_id ][] = self::get_status( $candidate_id, $requisition_id );
+			}
+		}
+
+		$cache[ $normalized ] = $applications;
+
+		return $applications;
+	}
+
+	/**
+	 * Whether this email already has a completed application for the job that is not rejected.
+	 *
+	 * @param string $email          Email address.
+	 * @param int    $requisition_id Requisition ID.
+	 * @return bool
+	 */
+	public static function has_blocking_application_for_job( $email, $requisition_id ) {
+		$requisition_id = absint( $requisition_id );
+		$rejected       = self::get_rejected_status();
+		$applications   = self::get_completed_applications_by_email( $email );
+
+		if ( ! $requisition_id || empty( $applications[ $requisition_id ] ) ) {
+			return false;
+		}
+
+		foreach ( $applications[ $requisition_id ] as $status ) {
+			$parent = self::get_parent_status( $status );
+			$parent = $parent ? $parent : $status;
+			if ( ! $rejected || $parent !== $rejected ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Requisition IDs this email is currently being considered for.
+	 *
+	 * @param string $email Email address.
+	 * @return int[]
+	 */
+	public static function get_active_application_requisition_ids( $email ) {
+		$active = array();
+
+		foreach ( self::get_completed_applications_by_email( $email ) as $requisition_id => $statuses ) {
+			foreach ( $statuses as $status ) {
+				if ( ! self::is_inactive_application_status( $status ) ) {
+					$active[] = (int) $requisition_id;
+					break;
+				}
+			}
+		}
+
+		return array_values( array_unique( $active ) );
+	}
+
+	/**
+	 * Block a public apply or resume upload when application limits are exceeded.
+	 *
+	 * @param string $email          Email address.
+	 * @param int    $requisition_id Requisition ID.
+	 * @return true|\WP_Error True when allowed.
+	 */
+	public static function get_public_application_block( $email, $requisition_id ) {
+		if ( self::current_user_can_bypass_application_limits() ) {
+			return true;
+		}
+
+		$email          = self::normalize_application_email( $email );
+		$requisition_id = absint( $requisition_id );
+
+		if ( '' === $email || ! $requisition_id ) {
+			return true;
+		}
+
+		if ( self::has_blocking_application_for_job( $email, $requisition_id ) ) {
+			return new \WP_Error(
+				'already_applied',
+				__( 'You have already applied to this job.', 'ada-theme' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$limit = absint( get_option( 'ada_max_active_applications', 0 ) );
+		if ( $limit < 1 ) {
+			return true;
+		}
+
+		$active_ids = self::get_active_application_requisition_ids( $email );
+		if ( count( $active_ids ) >= $limit ) {
+			return new \WP_Error(
+				'application_limit_reached',
+				self::get_active_application_limit_message( $limit ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Find candidate by form session key and requisition
 	 *
 	 * @param string $session_key    Form session key
